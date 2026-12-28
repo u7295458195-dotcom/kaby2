@@ -1,0 +1,2369 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Capy-Kylpylä 2: Kristallilaguunin Salaisuus</title>
+<style>
+  :root {
+    --bg-dark: #091318;
+    --panel-bg: rgba(10, 22, 28, 0.86);
+    --panel-border: rgba(114, 239, 221, 0.38);
+    --accent: #ffd166;
+    --accent-cyan: #72efdd;
+    --accent-pink: #ff758f;
+    --text-main: #f8f9fa;
+    --text-muted: #c2e7e2;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-dark);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text-main);
+    touch-action: none;
+  }
+
+  #app {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #0b2530;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: env(safe-area-inset-top, 10px);
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 12;
+    padding-top: 6px;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    pointer-events: auto;
+  }
+
+  .pill {
+    background: var(--panel-bg);
+    border: 2px solid var(--panel-border);
+    border-radius: 999px;
+    padding: 6px 13px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 14px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+    backdrop-filter: blur(8px);
+  }
+
+  .pill-btn {
+    cursor: pointer;
+    color: var(--text-main);
+    transition: transform 0.1s ease, background 0.2s ease;
+  }
+  .pill-btn:hover { background: rgba(20, 46, 56, 0.95); transform: translateY(-1px); }
+  .pill-btn:active { transform: scale(0.94); }
+
+  #level-pill { color: var(--accent); border-color: rgba(255, 209, 102, 0.48); }
+  #powerup-pill { display: none; border-color: #ff758f; background: rgba(68, 14, 34, 0.88); }
+
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 35%, rgba(16, 62, 74, 0.58), rgba(6, 14, 18, 0.93));
+    backdrop-filter: blur(8px);
+    z-index: 30;
+    padding: 16px;
+    overflow-y: auto;
+  }
+  .overlay.active { display: flex; }
+
+  .card {
+    width: 100%;
+    max-width: 780px;
+    background: linear-gradient(160deg, rgba(16, 38, 46, 0.96), rgba(8, 19, 25, 0.98));
+    border: 2px solid var(--panel-border);
+    border-radius: 26px;
+    padding: 22px 24px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2);
+    text-align: center;
+    animation: popIn 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+    margin: auto;
+  }
+
+  @keyframes popIn {
+    0% { opacity: 0; transform: scale(0.92) translateY(14px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .card h1 {
+    margin: 0 0 6px;
+    font-size: clamp(26px, 4.5vw, 40px);
+    line-height: 1.1;
+    color: var(--accent);
+    text-shadow: 0 4px 16px rgba(255, 209, 102, 0.35);
+  }
+  .card h2 {
+    margin: 0 0 8px;
+    font-size: clamp(20px, 3.2vw, 28px);
+    color: var(--accent-cyan);
+  }
+  .subtitle {
+    margin: 0 0 14px;
+    color: var(--text-muted);
+    font-size: clamp(13px, 2.1vw, 16px);
+    line-height: 1.45;
+  }
+
+  .story-stage {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    background: linear-gradient(180deg, rgba(72, 202, 228, 0.2), rgba(16, 62, 74, 0.45));
+    border: 2px solid rgba(255,255,255,0.14);
+    border-radius: 20px;
+    padding: 16px 12px 10px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    min-height: 155px;
+  }
+
+  .story-stage.spa-finale {
+    padding: 0;
+    background: transparent;
+    border: 2px solid rgba(255, 209, 102, 0.55);
+    min-height: 220px;
+  }
+
+  .char-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    animation: bob 2.6s ease-in-out infinite;
+  }
+  .char-box:nth-child(2) { animation-delay: -0.9s; }
+  .char-box:nth-child(3) { animation-delay: -1.6s; }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-7px); }
+  }
+  .char-label {
+    font-size: 12px;
+    font-weight: 700;
+    background: rgba(0,0,0,0.45);
+    padding: 2px 10px;
+    border-radius: 999px;
+    color: #fff;
+  }
+
+  .dialogue-box {
+    background: rgba(255, 255, 255, 0.08);
+    border-left: 5px solid var(--accent-cyan);
+    border-radius: 14px;
+    padding: 12px 16px;
+    text-align: left;
+    margin-bottom: 14px;
+    line-height: 1.5;
+    font-size: clamp(14px, 2.2vw, 16px);
+  }
+  .dialogue-speaker {
+    display: inline-block;
+    font-weight: 800;
+    color: var(--accent);
+    margin-bottom: 3px;
+    font-size: 13px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .btn {
+    border: none;
+    cursor: pointer;
+    border-radius: 999px;
+    padding: 12px 22px;
+    font-size: 15px;
+    font-weight: 800;
+    transition: transform 0.12s ease, filter 0.15s ease;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.35), inset 0 2px 0 rgba(255,255,255,0.35);
+  }
+  .btn:hover { filter: brightness(1.07); transform: translateY(-2px); }
+  .btn:active { transform: scale(0.95); }
+  .btn-primary { background: linear-gradient(180deg, #ffe066, #f4a261); color: #1f1708; }
+  .btn-cyan { background: linear-gradient(180deg, #72efdd, #00b4d8); color: #062129; }
+  .btn-secondary { background: rgba(255,255,255,0.12); color: #f8f9fa; border: 2px solid rgba(255,255,255,0.25); }
+
+  /* Shop grid */
+  .shop-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 12px 0 16px;
+  }
+  .shop-item {
+    background: rgba(255,255,255,0.07);
+    border: 2px solid rgba(255,255,255,0.16);
+    border-radius: 16px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .shop-item.owned {
+    border-color: var(--accent-cyan);
+    background: rgba(114, 239, 221, 0.12);
+  }
+  .shop-icon { font-size: 28px; }
+  .shop-name { font-size: 13px; font-weight: 700; }
+  .shop-btn {
+    border: none;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    background: var(--accent);
+    color: #1f1708;
+  }
+  .shop-btn.equipped { background: #06d6a0; color: #062119; }
+  .shop-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .level-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 12px;
+  }
+  .lvl-chip {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: var(--text-main);
+    border-radius: 12px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .lvl-chip:hover { background: rgba(114, 239, 221, 0.22); border-color: var(--accent-cyan); }
+
+  /* Mobile touch controls */
+  #touch-controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: env(safe-area-inset-bottom, 14px);
+    padding: 0 18px 14px;
+    display: none;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 15;
+  }
+  #touch-controls.visible { display: flex; }
+
+  .touch-pad { display: flex; gap: 10px; pointer-events: auto; }
+  .dpad-maze {
+    display: none;
+    grid-template-columns: repeat(3, 58px);
+    grid-template-rows: repeat(2, 58px);
+    gap: 6px;
+    pointer-events: auto;
+    margin: 0 auto;
+  }
+  #touch-controls.maze-mode #tc-plat-left,
+  #touch-controls.maze-mode #tc-plat-right { display: none; }
+  #touch-controls.maze-mode .dpad-maze { display: grid; }
+
+  .touch-btn {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.42);
+    background: rgba(10, 22, 28, 0.62);
+    color: #fff;
+    font-size: 25px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(5px);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.4);
+    touch-action: none;
+  }
+  .dpad-maze .touch-btn { width: 58px; height: 58px; border-radius: 16px; font-size: 22px; }
+  .touch-btn.pressed, .touch-btn:active { background: rgba(255, 209, 102, 0.88); color: #1f1708; transform: scale(0.92); }
+  .touch-btn.jump-btn { width: 76px; height: 76px; background: rgba(114, 239, 221, 0.45); border-color: rgba(255,255,255,0.7); }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .legend span { background: rgba(0,0,0,0.3); padding: 4px 10px; border-radius: 999px; }
+
+  @media (max-width: 640px) {
+    .card { padding: 16px 14px; }
+    .pill { font-size: 12px; padding: 5px 10px; }
+    .touch-btn { width: 58px; height: 58px; font-size: 22px; }
+    .touch-btn.jump-btn { width: 66px; height: 66px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="pill" id="level-pill">1. Korallilaguuni</div>
+      <div class="pill">🍋 <span id="hud-lemons">0</span></div>
+      <div class="pill">💎 <span id="hud-crystals">0</span></div>
+      <div class="pill" id="powerup-pill">
+        <span id="powerup-icon">🍍</span>
+        <span id="powerup-text">Liito</span>
+        <span id="powerup-time">8s</span>
+      </div>
+    </div>
+    <div class="hud-group">
+      <button class="pill pill-btn" id="btn-shop" title="Kylpyläkauppa">🛍️ Kauppa</button>
+      <button class="pill pill-btn" id="btn-audio" title="Äänet päälle/pois">🔊 Äänet</button>
+      <button class="pill pill-btn" id="btn-restart" title="Aloita taso alusta">↻</button>
+    </div>
+  </div>
+
+  <!-- Touch controls -->
+  <div id="touch-controls">
+    <div class="touch-pad" id="tc-plat-left">
+      <button class="touch-btn" id="tc-left" aria-label="Vasen">◀</button>
+      <button class="touch-btn" id="tc-right" aria-label="Oikea">▶</button>
+    </div>
+    <div class="touch-pad" id="tc-plat-right">
+      <button class="touch-btn jump-btn" id="tc-jump" aria-label="Hyppy">▲</button>
+    </div>
+    <div class="dpad-maze" id="tc-maze-pad">
+      <div></div>
+      <button class="touch-btn" id="tc-m-up" aria-label="Ylös">▲</button>
+      <div></div>
+      <button class="touch-btn" id="tc-m-left" aria-label="Vasen">◀</button>
+      <button class="touch-btn" id="tc-m-down" aria-label="Alas">▼</button>
+      <button class="touch-btn" id="tc-m-right" aria-label="Oikea">▶</button>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay active" id="overlay-title">
+    <div class="card">
+      <h1>Capy-Kylpylä 2</h1>
+      <p class="subtitle">Kristallilaguunin Salaisuus — Olivia, Samuel &amp; Kalle Kapybara</p>
+      <div class="story-stage" id="title-stage"></div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btn-start">▶ Aloita seikkailu!</button>
+        <button class="btn btn-cyan" id="btn-open-shop-title">🛍️ Kylpyläkauppa</button>
+      </div>
+      <div class="legend">
+        <span>🍋 Sitruuna (valuutta)</span>
+        <span>💎 Kristalli</span>
+        <span>🍍 Ananas (Liito)</span>
+        <span>🥥 Kookos (Supervauhti)</span>
+        <span>🐉 Lohikäärmehedelmä (Valo &amp; magneetti)</span>
+      </div>
+      <div class="level-grid" id="level-select"></div>
+    </div>
+  </div>
+
+  <!-- Story Overlay -->
+  <div class="overlay" id="overlay-story">
+    <div class="card">
+      <h2 id="story-title">Taso 1</h2>
+      <div class="story-stage" id="story-stage"></div>
+      <div class="dialogue-box">
+        <div class="dialogue-speaker" id="story-speaker">Olivia</div>
+        <div id="story-text">...</div>
+      </div>
+      <div class="btn-row" id="story-actions"></div>
+    </div>
+  </div>
+
+  <!-- Shop / Hub Overlay -->
+  <div class="overlay" id="overlay-shop">
+    <div class="card">
+      <h2>🛍️ Kotikylpylä &amp; Kauppa</h2>
+      <p class="subtitle">Koristele kylpylää ja hanki Kallelle uusia hattuja kerätyillä sitruunoilla! Sinulla on: <strong id="shop-lemons" style="color:var(--accent);">0</strong> 🍋</p>
+      <div class="story-stage spa-finale" id="shop-preview" style="min-height:190px; cursor:pointer;" title="Napauta ankkaa tai Kallea!"></div>
+      <div class="shop-grid" id="shop-grid"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btn-close-shop">Takaisin peliin ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Complete / Finale Overlay -->
+  <div class="overlay" id="overlay-complete">
+    <div class="card">
+      <h2 id="complete-title">Maailma läpi! 🎉</h2>
+      <div class="story-stage" id="complete-stage"></div>
+      <p class="subtitle" id="complete-stats"></p>
+      <div class="btn-row" id="complete-actions"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // --- SVG Portraits (ei ikiä) ---
+  function svgOlivia(size = 105) {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="60" cy="112" rx="30" ry="7" fill="rgba(0,0,0,0.25)"/>
+      <path d="M28 48 C22 72, 24 94, 34 98 L86 98 C96 94, 98 72, 92 48 Z" fill="#f4d06f"/>
+      <path d="M36 78 C36 68, 84 68, 84 78 L90 108 L30 108 Z" fill="#3a86ff"/>
+      <path d="M52 72 L68 72 L64 90 L56 90 Z" fill="#ffbe0b"/>
+      <circle cx="60" cy="46" r="24" fill="#ffe0bd"/>
+      <path d="M35 42 C36 20, 84 20, 85 42 C78 33, 66 31, 60 35 C52 29, 40 33, 35 42 Z" fill="#f7dc79"/>
+      <circle cx="88" cy="30" r="10" fill="#f4d06f"/>
+      <circle cx="81" cy="33" r="4" fill="#ff006e"/>
+      <circle cx="51" cy="48" r="3.4" fill="#2b2d42"/>
+      <circle cx="69" cy="48" r="3.4" fill="#2b2d42"/>
+      <circle cx="52" cy="46.8" r="1.1" fill="#fff"/>
+      <circle cx="70" cy="46.8" r="1.1" fill="#fff"/>
+      <ellipse cx="45" cy="54" rx="4" ry="2.2" fill="#ff9aa2" opacity="0.7"/>
+      <ellipse cx="75" cy="54" rx="4" ry="2.2" fill="#ff9aa2" opacity="0.7"/>
+      <path d="M53 57 Q60 64 67 57" stroke="#6d3b2e" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M40 28 Q60 22 80 28" stroke="#72efdd" stroke-width="4" fill="none" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function svgSamuel(size = 98) {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="60" cy="112" rx="28" ry="7" fill="rgba(0,0,0,0.25)"/>
+      <path d="M36 80 C36 70, 84 70, 84 80 L88 108 L32 108 Z" fill="#06d6a0"/>
+      <path d="M34 90 L86 90" stroke="#ffd166" stroke-width="5"/>
+      <circle cx="60" cy="50" r="23" fill="#ffe0bd"/>
+      <path d="M37 47 C35 28, 48 22, 55 26 C60 19, 69 22, 73 27 C81 25, 85 35, 83 47 C77 35, 43 35, 37 47 Z" fill="#6f4e37"/>
+      <rect x="42" y="45" width="16" height="12" rx="4" fill="rgba(255,255,255,0.35)" stroke="#1d3557" stroke-width="3"/>
+      <rect x="62" y="45" width="16" height="12" rx="4" fill="rgba(255,255,255,0.35)" stroke="#1d3557" stroke-width="3"/>
+      <line x1="58" y1="50" x2="62" y2="50" stroke="#1d3557" stroke-width="3"/>
+      <circle cx="50" cy="51" r="2.8" fill="#1d3557"/>
+      <circle cx="70" cy="51" r="2.8" fill="#1d3557"/>
+      <circle cx="51" cy="50" r="1" fill="#fff"/>
+      <circle cx="71" cy="50" r="1" fill="#fff"/>
+      <path d="M52 62 Q60 69 68 62" stroke="#6d3b2e" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <ellipse cx="90" cy="92" rx="8" ry="6" transform="rotate(-20 90 92)" fill="#72efdd" stroke="#00b4d8" stroke-width="1.5"/>
+    </svg>`;
+  }
+
+  function svgCapy(size = 112) {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 130 120" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="65" cy="110" rx="42" ry="8" fill="rgba(0,0,0,0.25)"/>
+      <rect x="38" y="88" width="13" height="20" rx="6" fill="#8b5a2b"/>
+      <rect x="76" y="88" width="13" height="20" rx="6" fill="#8b5a2b"/>
+      <ellipse cx="62" cy="76" rx="38" ry="26" fill="#a47148"/>
+      <ellipse cx="60" cy="80" rx="28" ry="16" fill="#b8865c" opacity="0.7"/>
+      <ellipse cx="88" cy="52" rx="24" ry="19" fill="#a47148"/>
+      <ellipse cx="104" cy="56" rx="11" ry="10" fill="#8b5a2b"/>
+      <circle cx="109" cy="52" r="2.2" fill="#2b1b12"/>
+      <ellipse cx="75" cy="36" rx="6" ry="8" fill="#8b5a2b"/>
+      <path d="M84 48 Q88 44 92 48" stroke="#2b1b12" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M98 61 Q104 64 109 60" stroke="#2b1b12" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="84" cy="31" rx="9" ry="7" fill="#ffe066" stroke="#c99700" stroke-width="1.5"/>
+      <ellipse cx="86" cy="24" rx="4" ry="2" transform="rotate(-20 86 24)" fill="#2b9348"/>
+    </svg>`;
+  }
+
+  // Dynaamisen kotikylpylän / lopun kylpyläkuva (sisältää ostetut koristeet!)
+  function svgSpaScene() {
+    const eq = state.shop.equipped || {};
+    const owned = new Proxy(state.shop.owned, { get(t, k) { return !!(t[k] && eq[k] !== false); } });
+    const duck = owned.duck ? `<g transform="translate(88,215)"><ellipse cx="16" cy="14" rx="15" ry="10" fill="#ffd166"/><circle cx="24" cy="5" r="8" fill="#ffd166"/><polygon points="31,4 38,7 31,10" fill="#ff9f1c"/><circle cx="26" cy="3" r="1.5" fill="#1d3557"/></g>` : '';
+    const sakura = owned.sakura ? `<g><line x1="62" y1="185" x2="62" y2="95" stroke="#6f4e37" stroke-width="12"/><circle cx="62" cy="86" r="40" fill="#ffafcc"/><circle cx="38" cy="100" r="26" fill="#ff758f"/><circle cx="90" cy="98" r="28" fill="#ffc2d1"/></g>` : '';
+    const rainbow = owned.rainbow ? `<g opacity="0.72" fill="none" stroke-width="9"><path d="M120 190 A220 155 0 0 1 560 190" stroke="#ff595e"/><path d="M130 190 A210 146 0 0 1 550 190" stroke="#ffca3a"/><path d="M140 190 A200 137 0 0 1 540 190" stroke="#8ac926"/><path d="M150 190 A190 128 0 0 1 530 190" stroke="#1982c4"/><path d="M160 190 A180 119 0 0 1 520 190" stroke="#6a4c93"/></g>` : '';
+    const miniCapy = owned.miniCapy ? `<g transform="translate(545,198)"><ellipse cx="22" cy="24" rx="18" ry="12" fill="#a47148"/><ellipse cx="34" cy="14" rx="10" ry="8" fill="#a47148"/><circle cx="38" cy="12" r="1.8" fill="#2b1b12"/><ellipse cx="28" cy="7" rx="3" ry="4" fill="#8b5a2b"/><path d="M32 15 Q35 17 38 15" stroke="#2b1b12" stroke-width="1.5" fill="none"/><ellipse cx="34" cy="5" rx="4" ry="3" fill="#ffe066"/></g>` : '';
+    const lights = owned.lights ? `<g>${[90,150,210,270,330,390,450,510,570].map((x,i)=>`<circle cx="${x}" cy="${56+Math.sin(i)*8}" r="7" fill="${i%2===0?'#ffe066':'#72efdd'}"/>`).join('')}<path d="M60 52 Q340 90 620 52" stroke="#222" stroke-width="2" fill="none"/></g>` : '';
+    const hatSvg = state.shop.hat === 'crown'
+      ? `<polygon points="46,24 52,8 62,18 72,8 78,24" fill="#ffd166" stroke="#c99700" stroke-width="2"/>`
+      : state.shop.hat === 'sunglasses'
+      ? `<rect x="44" y="42" width="16" height="10" rx="3" fill="#111"/><rect x="64" y="42" width="16" height="10" rx="3" fill="#111"/><line x1="60" y1="46" x2="64" y2="46" stroke="#111" stroke-width="2"/>`
+      : state.shop.hat === 'towelHat'
+      ? `<rect x="40" y="18" width="44" height="14" rx="7" fill="#fff" stroke="#cbd5e1" stroke-width="2"/><path d="M46 22 Q62 12 78 22" stroke="#e2e8f0" stroke-width="2" fill="none"/>`
+      : state.shop.hat === 'snorkel'
+      ? `<rect x="42" y="40" width="40" height="14" rx="6" fill="rgba(114,239,221,0.55)" stroke="#00b4d8" stroke-width="2.5"/><path d="M84 48 L92 48 L92 18" stroke="#ffd166" stroke-width="4" fill="none" stroke-linecap="round"/>`
+      : state.shop.hat === 'flowerCrown'
+      ? `<g><circle cx="46" cy="24" r="6" fill="#ff758f"/><circle cx="57" cy="20" r="6" fill="#ffd166"/><circle cx="68" cy="20" r="6" fill="#ffafcc"/><circle cx="79" cy="24" r="6" fill="#72efdd"/></g>`
+      : `<ellipse cx="62" cy="24" rx="12" ry="9" fill="#ffe066" stroke="#c99700" stroke-width="2"/><ellipse cx="67" cy="14" rx="5" ry="2.5" transform="rotate(-20 67 14)" fill="#2b9348"/>`;
+
+    return `<svg viewBox="0 0 680 280" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="display:block;border-radius:18px;">
+      <defs>
+        <linearGradient id="spaSky2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#00b4d8"/>
+          <stop offset="55%" stop-color="#72efdd"/>
+          <stop offset="100%" stop-color="#ffd166"/>
+        </linearGradient>
+        <linearGradient id="spaWater2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#90e0ef"/>
+          <stop offset="100%" stop-color="#0077b6"/>
+        </linearGradient>
+      </defs>
+      <rect width="680" height="280" fill="url(#spaSky2)"/>
+      <circle cx="560" cy="64" r="38" fill="#fff3b0" opacity="0.9"/>
+      <path d="M0 155 Q120 75 260 140 T520 120 T680 145 L680 280 L0 280 Z" fill="#2d6a4f"/>
+      <path d="M0 175 Q170 110 340 165 T680 155 L680 280 L0 280 Z" fill="#1b4332"/>
+      ${rainbow}
+      ${sakura}
+      ${lights}
+      <ellipse cx="340" cy="215" rx="285" ry="62" fill="#8d99ae"/>
+      <ellipse cx="340" cy="218" rx="260" ry="50" fill="url(#spaWater2)"/>
+      <!-- Olivia -->
+      <g transform="translate(155, 118)">
+        <path d="M22 44 C16 68, 18 88, 28 94 L82 94 C92 88, 94 68, 88 44 Z" fill="#f4d06f"/>
+        <circle cx="55" cy="46" r="24" fill="#ffe0bd"/>
+        <path d="M30 42 C32 20, 78 20, 80 42 C72 32, 60 30, 55 35 C47 29, 36 32, 30 42 Z" fill="#f7dc79"/>
+        <circle cx="84" cy="28" r="9" fill="#f4d06f"/>
+        <circle cx="77" cy="31" r="3.5" fill="#ff006e"/>
+        <circle cx="46" cy="48" r="3.2" fill="#2b2d42"/><circle cx="64" cy="48" r="3.2" fill="#2b2d42"/>
+        <path d="M48 56 Q55 63 62 56" stroke="#6d3b2e" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        ${owned.oliviaBow ? '<circle cx="36" cy="28" r="7" fill="#ff006e"/><circle cx="46" cy="22" r="7" fill="#ff758f"/><circle cx="56" cy="20" r="6" fill="#ffe066"/>' : '<rect x="40" y="16" width="30" height="10" rx="5" fill="#fff"/>'}
+        <path d="M28 74 C28 65, 82 65, 82 74 L86 92 L24 92 Z" fill="${owned.oliviaCape ? '#7209b7' : '#ff758f'}"/>
+        ${owned.oliviaIce ? '<g transform="translate(86,56)"><polygon points="0,12 10,12 5,28" fill="#e09f3e"/><circle cx="5" cy="9" r="6" fill="#ff758f"/><circle cx="5" cy="4" r="4" fill="#ffe066"/></g>' : ''}
+        ${owned.oliviaShellPin ? '<path d="M34 32 Q38 22 44 32 Q39 36 34 32 Z" fill="#ffd166" stroke="#e09f3e" stroke-width="1.5"/>' : ''}
+        ${owned.oliviaMap ? '<rect x="12" y="64" width="12" height="22" rx="4" transform="rotate(-18 12 64)" fill="#fefae0" stroke="#bc6c25" stroke-width="1.5"/>' : ''}
+      </g>
+      <!-- Kalle -->
+      <g transform="translate(275, 114)">
+        <ellipse cx="62" cy="78" rx="48" ry="30" fill="#a47148"/>
+        <ellipse cx="62" cy="54" rx="30" ry="24" fill="#a47148"/>
+        <ellipse cx="62" cy="64" rx="18" ry="13" fill="#8b5a2b"/>
+        <circle cx="56" cy="60" r="2.2" fill="#2b1b12"/><circle cx="68" cy="60" r="2.2" fill="#2b1b12"/>
+        <ellipse cx="40" cy="34" rx="7" ry="9" fill="#8b5a2b"/><ellipse cx="84" cy="34" rx="7" ry="9" fill="#8b5a2b"/>
+        <path d="M46 48 Q51 43 56 48" stroke="#2b1b12" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M68 48 Q73 43 78 48" stroke="#2b1b12" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M55 70 Q62 75 69 70" stroke="#2b1b12" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        ${hatSvg}
+      </g>
+      <!-- Samuel -->
+      <g transform="translate(415, 122)">
+        <circle cx="55" cy="48" r="23" fill="#ffe0bd"/>
+        <path d="M32 45 C30 26, 43 20, 50 24 C55 17, 64 20, 68 25 C76 23, 80 33, 78 45 C72 33, 38 33, 32 45 Z" fill="#6f4e37"/>
+        ${owned.samuelCap ? '<path d="M31 38 C32 18, 78 18, 79 38 Z" fill="#3a86ff"/><rect x="55" y="32" width="32" height="7" rx="3.5" fill="#1d3557"/>' : ''}
+        <rect x="37" y="43" width="16" height="12" rx="4" fill="rgba(255,255,255,0.4)" stroke="#1d3557" stroke-width="3"/>
+        <rect x="57" y="43" width="16" height="12" rx="4" fill="rgba(255,255,255,0.4)" stroke="#1d3557" stroke-width="3"/>
+        <line x1="53" y1="48" x2="57" y2="48" stroke="#1d3557" stroke-width="3"/>
+        <circle cx="45" cy="49" r="2.6" fill="#1d3557"/><circle cx="65" cy="49" r="2.6" fill="#1d3557"/>
+        <path d="M47 60 Q55 67 63 60" stroke="#6d3b2e" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <path d="M30 74 C30 66, 80 66, 80 74 L84 90 L26 90 Z" fill="#06d6a0"/>
+        ${owned.samuelRing ? '<ellipse cx="55" cy="88" rx="34" ry="11" fill="none" stroke="#ff595e" stroke-width="8"/><ellipse cx="55" cy="88" rx="34" ry="11" fill="none" stroke="#fff" stroke-width="8" stroke-dasharray="14 14"/>' : ''}
+        ${owned.samuelSub ? '<g transform="translate(88,82)"><ellipse cx="14" cy="10" rx="14" ry="8" fill="#ffd166" stroke="#c99700" stroke-width="1.5"/><rect x="10" y="-2" width="7" height="6" rx="2" fill="#ffd166"/><circle cx="10" cy="10" r="2.2" fill="#4cc9f0"/><circle cx="19" cy="10" r="2.2" fill="#4cc9f0"/></g>' : ''}
+        ${owned.samuelWrench ? '<rect x="14" y="58" width="6" height="22" rx="3" transform="rotate(28 14 58)" fill="#ffd166" stroke="#c99700" stroke-width="1.2"/>' : ''}
+        ${owned.samuelBinoc ? `<g transform="translate(41,69)">
+          <path d="M5 -2 L8 10 M23 -2 L20 10" stroke="#333" stroke-width="1.8" fill="none"/>
+          <rect x="2" y="6" width="9" height="12" rx="3" fill="#2b2d42" stroke="#111" stroke-width="1"/>
+          <rect x="17" y="6" width="9" height="12" rx="3" fill="#2b2d42" stroke="#111" stroke-width="1"/>
+          <rect x="10" y="9" width="8" height="4" fill="#6c757d"/>
+          <circle cx="6.5" cy="17" r="3.2" fill="#4cc9f0" stroke="#2b2d42" stroke-width="1.2"/>
+          <circle cx="21.5" cy="17" r="3.2" fill="#4cc9f0" stroke="#2b2d42" stroke-width="1.2"/>
+        </g>` : ''}
+      </g>
+      ${duck}
+      ${miniCapy}
+      <path d="M100 212 Q180 202 260 212 T420 212 T580 212" stroke="rgba(255,255,255,0.65)" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="185" cy="240" rx="12" ry="8" fill="#ffe066" stroke="#c99700" stroke-width="1.5"/>
+      <ellipse cx="485" cy="240" rx="12" ry="8" fill="#ffe066" stroke="#c99700" stroke-width="1.5"/>
+      <circle cx="340" cy="82" r="15" fill="rgba(255,255,255,0.45)"/>
+    </svg>`;
+  }
+
+  function renderStage(elId) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.classList.remove('spa-finale');
+    el.innerHTML = `
+      <div class="char-box">${svgOlivia(105)}<span class="char-label">Olivia</span></div>
+      <div class="char-box">${svgCapy(115)}<span class="char-label">Kalle</span></div>
+      <div class="char-box">${svgSamuel(98)}<span class="char-label">Samuel</span></div>
+    `;
+  }
+
+
+  // --- Valikkomusiikin automaattinen käynnistys ensimmäisestä kosketuksesta/klikistä ---
+  let menuMusicStarted = false;
+  function tryStartMenuMusic() {
+    if (menuMusicStarted || !AudioFX.enabled) return;
+    AudioFX.init();
+    if (AudioFX.ctx && AudioFX.ctx.state === 'running') {
+      menuMusicStarted = true;
+      if (state.mode !== 'playing') AudioFX.startMusic(0);
+    }
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => {
+    window.addEventListener(ev, tryStartMenuMusic, { passive: true });
+  });
+
+  // --- Audio Engine ---
+  const AudioFX = {
+    ctx: null, enabled: true, musicTimer: null, step: 0, tempo: 158, currentTheme: 0,
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    },
+    playTone(freq, dur = 0.12, type = 'triangle', vol = 0.12, slideTo = null) {
+      if (!this.enabled || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain); gain.connect(this.ctx.destination);
+      osc.start(now); osc.stop(now + dur + 0.02);
+    },
+    jump() { this.playTone(300, 0.14, 'sine', 0.14, 620); },
+    geyser() { this.playTone(220, 0.28, 'triangle', 0.18, 920); },
+    lemon() { this.playTone(720, 0.09, 'triangle', 0.14, 1080); setTimeout(() => this.playTone(1174, 0.12, 'sine', 0.1), 50); },
+    crystal() { [659, 880, 1174, 1318].forEach((f, i) => setTimeout(() => this.playTone(f, 0.18, 'sine', 0.14), i * 55)); },
+    powerup() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.playTone(f, 0.15, 'triangle', 0.14), i * 60)); },
+    splash() { this.playTone(220, 0.18, 'sawtooth', 0.08, 90); },
+    win() { [523, 659, 784, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => this.playTone(f, 0.2, 'triangle', 0.15), i * 95)); },
+    buy() { [587, 880].forEach((f, i) => setTimeout(() => this.playTone(f, 0.14, 'triangle', 0.14), i * 70)); },
+    startMusic(themeIndex = 0) {
+      this.currentTheme = themeIndex;
+      if (this.musicTimer) clearInterval(this.musicTimer);
+      if (!this.enabled) return;
+      // Täysin uusi, kristallimainen ja menevä jatko-osan soundtrack (eri rytmi, sointukulku ja melodiat!)
+      const palettes = [
+        [349, 392, 440, 523, 587, 698], // F-duuri (Korallilaguuni)
+        [392, 440, 494, 587, 659, 784], // G-duuri (Kirsikkapuutarha)
+        [262, 311, 349, 392, 466, 523], // C-molli/seikkailu (Kristalliluolat)
+        [440, 494, 554, 659, 740, 880]  // A-duuri (Pilvivuoren Geysirit)
+      ];
+      const sc = palettes[themeIndex % palettes.length];
+      const melA = [0, 3, 2, 4, 5, 4, 3, 1, 2, 4, 3, 5, 4, 2, 1, 0];
+      const melB = [5, 3, 4, 2, 3, 1, 2, 4, 5, 5, 4, 3, 2, 1, 0, -1];
+      const bass = [0, 0, 2, 2, 3, 3, 1, 4];
+      this.step = 0;
+      const stepMs = Math.round(60000 / (138 * 2));
+      this.musicTimer = setInterval(() => {
+        if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+        const bar = Math.floor(this.step / 16) % 2;
+        const mIdx = (bar === 0 ? melA : melB)[this.step % 16];
+        const bIdx = bass[Math.floor(this.step / 2) % bass.length];
+        if (mIdx >= 0) {
+          this.playTone(sc[mIdx], 0.14, 'sine', 0.05);
+          if (this.step % 4 === 0) this.playTone(sc[mIdx] * 2, 0.08, 'triangle', 0.022);
+        }
+        if (this.step % 2 === 0 && bIdx >= 0) {
+          this.playTone(sc[bIdx] * 0.5, 0.2, 'triangle', 0.05);
+        }
+        this.step++;
+      }, stepMs);
+    },
+    toggle() {
+      this.enabled = !this.enabled;
+      if (this.enabled) { this.init(); this.startMusic(this.currentTheme); }
+      else if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; }
+      return this.enabled;
+    }
+  };
+
+  // --- 5 New Visually Rich Worlds ---
+  const LEVELS = [
+    {
+      id: 0, name: "1. Korallilaguuni", type: 'platformer', musicTheme: 0,
+      theme: { skyTop: '#0077b6', skyBot: '#90e0ef', hillFar: '#0096c7', hillNear: '#028090', grassTop: '#72efdd', dirt: '#e09f3e', dirtSide: '#9e6b1d', water: '#00b4d8', particle: 'bubble', godRays: true },
+      story: [
+        { speaker: "Olivia", text: "Katso! Kuumien lähteiden pohjalta löytyi hohtava Sitruunakristalli! Muut palaset ovat levinneet ympäri laguunia." },
+        { speaker: "Samuel", text: "Rakennettiin sulle geysir-suihkuja ja vesilaitureita! Hypätään Kristallilaguuniin ja etsitään kaikki palaset." }
+      ],
+      worldW: 2450,
+      platforms: [
+        { x: 0, y: 470, w: 460, h: 200 },
+        { x: 540, y: 440, w: 220, h: 230 },
+        { x: 840, y: 380, w: 240, h: 290 },
+        { x: 1180, y: 420, w: 260, h: 250 },
+        { x: 1520, y: 360, w: 220, h: 310 },
+        { x: 1840, y: 430, w: 610, h: 240 },
+        { x: 320, y: 320, w: 140, h: 32, floating: true },
+        { x: 1060, y: 250, w: 150, h: 32, floating: true },
+        { x: 1410, y: 175, w: 160, h: 28, floating: true, secret: true }
+      ],
+      moving: [ { x: 760, y: 460, w: 100, h: 26, dx: 0, dy: -60, speed: 1.5 } ],
+      geysers: [ { x: 1420, y: 420 }, { x: 1700, y: 360 } ],
+      switches: [ { x: 640, y: 440, active: false, timer: 0 } ],
+      enemies: [
+        { kind: 'crab', x: 640, y: 440, minX: 555, maxX: 740, speed: 65, dir: 1 },
+        { kind: 'crab', x: 1290, y: 420, minX: 1195, maxX: 1410, speed: 75, dir: -1 }
+      ],
+      helpers: [ { who: 'olivia', role: 'bridge', x: 435, y: 470, bridgeX: 460, bridgeW: 85, bridgeY: 455 }, { who: 'samuel', role: 'lever', x: 1710, y: 360, elevX: 1755, elevY: 420, elevW: 90, elevDY: -120 } ],
+      fruits: [
+        { x: 240, y: 410, type: 'lemon' }, { x: 300, y: 410, type: 'lemon' }, { x: 390, y: 260, type: 'crystal' },
+        { x: 640, y: 380, type: 'pineapple' }, { x: 920, y: 320, type: 'lemon' }, { x: 990, y: 320, type: 'lemon' },
+        { x: 1130, y: 190, type: 'crystal' }, { x: 1260, y: 360, type: 'lemon' }, { x: 1340, y: 360, type: 'lemon' },
+        { x: 1590, y: 300, type: 'lemon' }, { x: 1960, y: 370, type: 'lemon' }, { x: 2040, y: 370, type: 'lemon' },
+        { x: 1460, y: 120, type: 'lemon' }, { x: 1495, y: 115, type: 'crystal' }, { x: 1530, y: 120, type: 'lemon' }
+      ],
+      goal: { x: 2280, y: 340 }
+    },
+    {
+      id: 1, name: "2. Kirsikkapuutarha", type: 'platformer', musicTheme: 1,
+      theme: { skyTop: '#ff758f', skyBot: '#ffe5ec', hillFar: '#ff8fab', hillNear: '#52b788', grassTop: '#95d5b2', dirt: '#6f4e37', dirtSide: '#4a3324', water: '#48cae4', particle: 'petal', godRays: true },
+      story: [
+        { speaker: "Olivia", text: "Vau, miten kaunis kirsikkapuutarha! Terälehtiä sataa ihan taivaalta." },
+        { speaker: "Samuel", text: "Ananas antaa pehmeän liitovoiman! Pidä hyppynappia pohjassa ilmassa, niin Kalle leijuu kuin lehti!" }
+      ],
+      worldW: 2600,
+      platforms: [
+        { x: 0, y: 470, w: 380, h: 200 },
+        { x: 460, y: 400, w: 190, h: 32, floating: true },
+        { x: 740, y: 340, w: 220, h: 32, floating: true },
+        { x: 1060, y: 430, w: 260, h: 240 },
+        { x: 1420, y: 360, w: 220, h: 310 },
+        { x: 1740, y: 310, w: 180, h: 32, floating: true },
+        { x: 1160, y: 185, w: 170, h: 28, floating: true, secret: true },
+        { x: 2020, y: 420, w: 580, h: 250 }
+      ],
+      moving: [ { x: 1320, y: 440, w: 120, h: 26, dx: 70, dy: 0, speed: 1.6 } ],
+      geysers: [ { x: 1180, y: 430 }, { x: 1580, y: 360 } ],
+      enemies: [
+        { kind: 'bee', x: 600, y: 350, minX: 470, maxX: 740, speed: 80, dir: 1 },
+        { kind: 'bee', x: 1200, y: 360, minX: 1080, maxX: 1300, speed: 70, dir: -1 },
+        { kind: 'crab', x: 2180, y: 420, minX: 2080, maxX: 2340, speed: 70, dir: 1 }
+      ],
+      helpers: [ { who: 'samuel', role: 'lever', x: 350, y: 470, elevX: 375, elevY: 460, elevW: 85, elevDY: -95 }, { who: 'olivia', role: 'wind', x: 2045, y: 420, windX: 2010, windW: 90, windH: 210 } ],
+      fruits: [
+        { x: 230, y: 410, type: 'pineapple' }, { x: 540, y: 340, type: 'lemon' }, { x: 600, y: 340, type: 'lemon' },
+        { x: 840, y: 280, type: 'crystal' }, { x: 1140, y: 370, type: 'lemon' }, { x: 1220, y: 370, type: 'lemon' },
+        { x: 1490, y: 300, type: 'coconut' }, { x: 1820, y: 250, type: 'crystal' },
+        { x: 2120, y: 360, type: 'lemon' }, { x: 2200, y: 360, type: 'lemon' }, { x: 2280, y: 360, type: 'lemon' },
+        { x: 1210, y: 130, type: 'lemon' }, { x: 1245, y: 125, type: 'crystal' }, { x: 1280, y: 130, type: 'lemon' }
+      ],
+      goal: { x: 2440, y: 330 }
+    },
+    {
+      id: 2, name: "3. Kristalliluolat", type: 'platformer', musicTheme: 3,
+      theme: { skyTop: '#10002b', skyBot: '#3c096c', hillFar: '#240046', hillNear: '#5a189a', grassTop: '#72efdd', dirt: '#3c3b54', dirtSide: '#232236', water: '#4cc9f0', particle: 'firefly', godRays: false, darkCave: true },
+      story: [
+        { speaker: "Samuel", text: "Oho, täällä luolassa on hämärää, mutta kristallit loistavat ihan sinisenä!" },
+        { speaker: "Olivia", text: "Lohikäärmehedelmä antaa Kallelle kirkkaan valopallon ja vetää sitruunat luokseen!" }
+      ],
+      worldW: 2650,
+      platforms: [
+        { x: 0, y: 470, w: 360, h: 200 },
+        { x: 440, y: 420, w: 220, h: 250 },
+        { x: 760, y: 350, w: 200, h: 32, floating: true },
+        { x: 1060, y: 430, w: 260, h: 240 },
+        { x: 1420, y: 340, w: 220, h: 32, floating: true },
+        { x: 560, y: 165, w: 160, h: 28, floating: true, secret: true },
+        { x: 1740, y: 420, w: 240, h: 250 },
+        { x: 2080, y: 390, w: 570, h: 280 }
+      ],
+      moving: [ { x: 1620, y: 430, w: 130, h: 26, dx: 0, dy: -85, speed: 1.5 } ],
+      geysers: [ { x: 580, y: 420 }, { x: 1200, y: 430 } ],
+      switches: [ { x: 1120, y: 430, active: false, timer: 0 } ],
+      enemies: [
+        { kind: 'bat', x: 860, y: 300, minX: 760, maxX: 960, speed: 85, dir: 1 },
+        { kind: 'bat', x: 1520, y: 280, minX: 1420, maxX: 1620, speed: 80, dir: -1 },
+        { kind: 'crab', x: 1860, y: 420, minX: 1760, maxX: 1960, speed: 75, dir: 1 }
+      ],
+      helpers: [ { who: 'olivia', role: 'bridge', x: 335, y: 470, bridgeX: 360, bridgeW: 85, bridgeY: 445 }, { who: 'samuel', role: 'lever', x: 1955, y: 420, elevX: 1985, elevY: 420, elevW: 95, elevDY: -90 } ],
+      fruits: [
+        { x: 220, y: 410, type: 'dragonfruit' }, { x: 510, y: 360, type: 'lemon' }, { x: 580, y: 260, type: 'crystal' },
+        { x: 860, y: 290, type: 'lemon' }, { x: 1140, y: 370, type: 'lemon' }, { x: 1220, y: 370, type: 'lemon' },
+        { x: 1520, y: 280, type: 'crystal' }, { x: 1840, y: 360, type: 'pineapple' },
+        { x: 2180, y: 330, type: 'lemon' }, { x: 2260, y: 330, type: 'lemon' },
+        { x: 610, y: 110, type: 'lemon' }, { x: 645, y: 105, type: 'crystal' }, { x: 680, y: 110, type: 'lemon' }
+      ],
+      goal: { x: 2490, y: 300 }
+    },
+    {
+      id: 3, name: "4. Pilvivuoren Geysirit", type: 'platformer', musicTheme: 2,
+      theme: { skyTop: '#ff9f1c', skyBot: '#fefae0', hillFar: '#e07a5f', hillNear: '#bc6c25', grassTop: '#a7c957', dirt: '#7f4f24', dirtSide: '#582f0e', water: '#48cae4', particle: 'steam', godRays: true },
+      story: [
+        { speaker: "Olivia", text: "Ollaan melkein huipulla! Geysirit ampuvat Kallen pilvien yläpuolelle!" },
+        { speaker: "Samuel", text: "Tämä on superjännää! Enää tämä vuori ja päästään Kristallilabyrinttiin!" }
+      ],
+      worldW: 2750,
+      platforms: [
+        { x: 0, y: 470, w: 360, h: 200 },
+        { x: 460, y: 430, w: 220, h: 240 },
+        { x: 800, y: 350, w: 220, h: 32, floating: true },
+        { x: 1120, y: 420, w: 240, h: 250 },
+        { x: 1460, y: 320, w: 220, h: 32, floating: true },
+        { x: 1220, y: 160, w: 170, h: 28, floating: true, secret: true },
+        { x: 1780, y: 410, w: 240, h: 260 },
+        { x: 2120, y: 370, w: 630, h: 300 }
+      ],
+      moving: [ { x: 1360, y: 300, w: 120, h: 26, dx: 95, dy: 0, speed: 1.7 } ],
+      geysers: [ { x: 600, y: 430 }, { x: 1260, y: 420 }, { x: 1920, y: 410 } ],
+      enemies: [
+        { kind: 'bee', x: 910, y: 295, minX: 810, maxX: 1010, speed: 90, dir: 1 },
+        { kind: 'crab', x: 1220, y: 420, minX: 1135, maxX: 1340, speed: 80, dir: -1 },
+        { kind: 'bat', x: 1570, y: 265, minX: 1465, maxX: 1670, speed: 95, dir: 1 }
+      ],
+      helpers: [ { who: 'samuel', role: 'lever', x: 335, y: 470, elevX: 365, elevY: 465, elevW: 95, elevDY: -105 }, { who: 'olivia', role: 'wind', x: 1995, y: 410, windX: 1965, windW: 95, windH: 220 } ],
+      fruits: [
+        { x: 240, y: 410, type: 'coconut' }, { x: 540, y: 370, type: 'lemon' }, { x: 900, y: 290, type: 'crystal' },
+        { x: 1180, y: 360, type: 'pineapple' }, { x: 1560, y: 260, type: 'crystal' },
+        { x: 1840, y: 350, type: 'lemon' }, { x: 2240, y: 310, type: 'lemon' }, { x: 2320, y: 310, type: 'lemon' },
+        { x: 1270, y: 105, type: 'lemon' }, { x: 1305, y: 100, type: 'crystal' }, { x: 1340, y: 105, type: 'lemon' }
+      ],
+      goal: { x: 2580, y: 280 }
+    },
+    {
+      id: 4, name: "5. Bambuliukumäki (Bonus)", type: 'slide', musicTheme: 1,
+      story: [
+        { speaker: "Olivia", text: "Vau, katsokaa tuota pitkää bambuvesiliukumäkeä! Lasketaan alas ja kerätään sitruunoita!" },
+        { speaker: "Samuel", text: "Paina vain hyppyä väistääksesi pienet kivet. Pidetään hauskaa!" }
+      ]
+    },
+    {
+      id: 5, name: "6. Sukelluslaguuni (Uinti)", type: 'swim', musicTheme: 0,
+      story: [
+        { speaker: "Olivia", text: "Oho, vesi on niin kirkasta että näemme pohjaan asti! Kalle pääsee nyt sukeltamaan!" },
+        { speaker: "Samuel", text: "Paina tai pidä hyppynappia pohjassa uidaksesi ylöspäin. Kerää helmet ja varo meduusoja!" }
+      ]
+    },
+    {
+      id: 6, name: "7. Auringonlaskun Laituri", type: 'platformer', musicTheme: 2,
+      theme: { skyTop: '#f77f00', skyBot: '#fcbf49', hillFar: '#d62828', hillNear: '#9b2226', grassTop: '#90be6d', dirt: '#6f4e37', dirtSide: '#4a3324', water: '#0077b6', particle: 'firefly', godRays: true },
+      story: [
+        { speaker: "Samuel", text: "Viimeinen laituri ennen suurta Kristallilabyrinttiä! Aurinko laskee upeasti." },
+        { speaker: "Olivia", text: "Nyt täysillä eteenpäin! Labyrintin keskellä odottaa lämmin kylpylä!" }
+      ],
+      worldW: 2650,
+      platforms: [
+        { x: 0, y: 470, w: 360, h: 200 },
+        { x: 450, y: 430, w: 210, h: 240 },
+        { x: 760, y: 370, w: 220, h: 32, floating: true },
+        { x: 1080, y: 420, w: 260, h: 250 },
+        { x: 1440, y: 350, w: 210, h: 32, floating: true },
+        { x: 1750, y: 420, w: 240, h: 250 },
+        { x: 2090, y: 380, w: 560, h: 290 },
+        { x: 1210, y: 170, w: 165, h: 28, floating: true, secret: true }
+      ],
+      moving: [ { x: 1320, y: 290, w: 110, h: 26, dx: 80, dy: 0, speed: 1.6 } ],
+      geysers: [ { x: 1240, y: 420 }, { x: 1860, y: 420 } ],
+      enemies: [
+        { kind: 'crab', x: 550, y: 430, minX: 465, maxX: 640, speed: 75, dir: 1 },
+        { kind: 'bee', x: 870, y: 315, minX: 770, maxX: 970, speed: 85, dir: -1 },
+        { kind: 'bat', x: 1545, y: 285, minX: 1445, maxX: 1645, speed: 90, dir: 1 }
+      ],
+      helpers: [ { who: 'samuel', role: 'lever', x: 335, y: 470, elevX: 365, elevY: 465, elevW: 85, elevDY: -95 }, { who: 'olivia', role: 'wind', x: 2010, y: 420, windX: 1980, windW: 90, windH: 200 } ],
+      fruits: [
+        { x: 220, y: 410, type: 'pineapple' }, { x: 520, y: 370, type: 'lemon' }, { x: 850, y: 310, type: 'crystal' },
+        { x: 1150, y: 360, type: 'lemon' }, { x: 1530, y: 290, type: 'coconut' },
+        { x: 1820, y: 360, type: 'lemon' }, { x: 2200, y: 320, type: 'lemon' }, { x: 2280, y: 320, type: 'lemon' },
+        { x: 1260, y: 115, type: 'lemon' }, { x: 1295, y: 110, type: 'crystal' }, { x: 1330, y: 115, type: 'lemon' }
+      ],
+      goal: { x: 2510, y: 290 }
+    },
+    {
+      id: 7, name: "8. Kristallilabyrintti (Finaali)", type: 'maze', musicTheme: 0, isFinal: true,
+      story: [
+        { speaker: "Olivia", text: "Viimeinen haaste! Suuri Kristallikylpylä loistaa tämän pyöreän labyrintin keskellä!" },
+        { speaker: "Samuel", text: "Käytä nuolia loogisesti ruudun suuntaan ja johdata Kalle perille juhlimaan!" }
+      ]
+    }
+  ];
+
+  // --- Shop Items (Kallelle, Olivialle, Samuelille & Kylpylään) ---
+  const SHOP_ITEMS = [
+    { id: 'crown', name: 'Kultakruunu (Kalle)', icon: `<svg width="36" height="28" viewBox="0 0 40 30"><polygon points="6,24 9,9 15,17 20,6 25,17 31,9 34,24" fill="#ffd166" stroke="#c99700" stroke-width="2" stroke-linejoin="round"/><circle cx="15" cy="20" r="1.8" fill="#ff595e"/><circle cx="20" cy="19" r="2" fill="#4cc9f0"/><circle cx="25" cy="20" r="1.8" fill="#ff595e"/></svg>`, price: 15, type: 'hat' },
+    { id: 'sunglasses', name: 'Aurinkolasit (Kalle)', icon: `<svg width="38" height="24" viewBox="0 0 44 26"><rect x="3" y="6" width="16" height="12" rx="4" fill="#1a1a1a" stroke="#000" stroke-width="1.5"/><rect x="25" y="6" width="16" height="12" rx="4" fill="#1a1a1a" stroke="#000" stroke-width="1.5"/><line x1="19" y1="10" x2="25" y2="10" stroke="#111" stroke-width="2.5"/><path d="M6 10 L12 8" stroke="rgba(255,255,255,0.5)" stroke-width="2" stroke-linecap="round"/><path d="M28 10 L34 8" stroke="rgba(255,255,255,0.5)" stroke-width="2" stroke-linecap="round"/></svg>`, price: 10, type: 'hat' },
+    { id: 'towelHat', name: 'Pyyhehattu (Kalle)', icon: `<svg width="38" height="28" viewBox="0 0 44 30"><rect x="5" y="13" width="34" height="12" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><path d="M10 13 Q22 2 34 13" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/><path d="M12 19 Q22 15 32 19" stroke="#cbd5e1" stroke-width="1.8" fill="none"/></svg>`, price: 14, type: 'hat' },
+    { id: 'snorkel', name: 'Sukelluslasit & snorkkeli (Kalle)', icon: `<svg width="40" height="30" viewBox="0 0 46 34"><rect x="4" y="12" width="30" height="14" rx="6" fill="rgba(114,239,221,0.7)" stroke="#00b4d8" stroke-width="2.5"/><path d="M34 19 L40 19 L40 4" stroke="#ffd166" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="40" cy="4" r="2.2" fill="#ff595e"/></svg>`, price: 16, type: 'hat' },
+    { id: 'flowerCrown', name: 'Kukkaseppele (Kalle)', icon: `<svg width="40" height="28" viewBox="0 0 46 28"><path d="M6 18 Q23 8 40 18" stroke="#2b9348" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="10" cy="16" r="5" fill="#ff758f"/><circle cx="18" cy="12" r="5" fill="#ffd166"/><circle cx="28" cy="12" r="5" fill="#ffafcc"/><circle cx="36" cy="16" r="5" fill="#72efdd"/></svg>`, price: 14, type: 'hat' },
+    { id: 'oliviaBow', name: 'Kukkapanta (Olivia)', icon: `<svg width="38" height="28" viewBox="0 0 42 30"><path d="M6 22 Q21 8 36 22" stroke="#2b9348" stroke-width="3" fill="none"/><circle cx="13" cy="16" r="5.5" fill="#ff006e"/><circle cx="21" cy="11" r="6" fill="#ff758f"/><circle cx="29" cy="16" r="5" fill="#ffe066"/></svg>`, price: 10, type: 'olivia' },
+    { id: 'oliviaCape', name: 'Seikkailuviitta (Olivia)', icon: `<svg width="34" height="30" viewBox="0 0 38 34"><path d="M12 6 L26 6 L34 30 L4 30 Z" fill="#7209b7" stroke="#560bad" stroke-width="2" stroke-linejoin="round"/><rect x="11" y="4" width="16" height="5" rx="2.5" fill="#ffd166"/></svg>`, price: 12, type: 'olivia' },
+    { id: 'oliviaIce', name: 'Jäätelötötterö (Olivia)', icon: `<svg width="30" height="32" viewBox="0 0 32 36"><polygon points="9,16 23,16 16,34" fill="#e09f3e" stroke="#bc6c25" stroke-width="1.5"/><circle cx="16" cy="14" r="7.5" fill="#ff758f"/><circle cx="16" cy="8" r="5.5" fill="#ffe066"/></svg>`, price: 11, type: 'olivia' },
+    { id: 'oliviaShellPin', name: 'Kampasimpukka-pinni (Olivia)', icon: `<svg width="34" height="28" viewBox="0 0 36 28"><path d="M6 20 Q18 2 30 20 Q18 26 6 20 Z" fill="#ffd166" stroke="#c99700" stroke-width="1.8"/><path d="M18 6 L18 22 M12 10 L15 21 M24 10 L21 21" stroke="#e09f3e" stroke-width="1.5"/></svg>`, price: 11, type: 'olivia' },
+    { id: 'oliviaMap', name: 'Karttarulla (Olivia)', icon: `<svg width="34" height="30" viewBox="0 0 36 32"><rect x="10" y="4" width="16" height="24" rx="5" fill="#fefae0" stroke="#bc6c25" stroke-width="2"/><path d="M14 11 Q18 15 22 10 M14 18 Q18 22 22 17" stroke="#e09f3e" stroke-width="1.6" fill="none"/><line x1="10" y1="16" x2="26" y2="16" stroke="#e63946" stroke-width="2.5"/></svg>`, price: 13, type: 'olivia' },
+    { id: 'samuelCap', name: 'Lippalakki (Samuel)', icon: `<svg width="40" height="28" viewBox="0 0 44 28"><path d="M6 19 C7 5, 31 5, 32 19 Z" fill="#3a86ff" stroke="#1d3557" stroke-width="1.8"/><rect x="20" y="16" width="20" height="6" rx="3" fill="#1d3557"/></svg>`, price: 10, type: 'samuel' },
+    { id: 'samuelBinoc', name: 'Kiikarit (Samuel)', icon: `<svg width="36" height="28" viewBox="0 0 40 30"><rect x="4" y="6" width="12" height="19" rx="4" fill="#2b2d42" stroke="#111" stroke-width="1.5"/><rect x="24" y="6" width="12" height="19" rx="4" fill="#2b2d42" stroke="#111" stroke-width="1.5"/><rect x="14" y="10" width="12" height="6" fill="#6c757d"/><circle cx="10" cy="23" r="4.5" fill="#4cc9f0" stroke="#2b2d42" stroke-width="1.8"/><circle cx="30" cy="23" r="4.5" fill="#4cc9f0" stroke="#2b2d42" stroke-width="1.8"/><rect x="6" y="3" width="8" height="4" rx="1.5" fill="#495057"/><rect x="26" y="3" width="8" height="4" rx="1.5" fill="#495057"/></svg>`, price: 12, type: 'samuel' },
+    { id: 'samuelRing', name: 'Uimarengas (Samuel)', icon: `<svg width="36" height="28" viewBox="0 0 40 30"><ellipse cx="20" cy="15" rx="15" ry="9" fill="none" stroke="#ff595e" stroke-width="7"/><ellipse cx="20" cy="15" rx="15" ry="9" fill="none" stroke="#ffffff" stroke-width="7" stroke-dasharray="11 11"/></svg>`, price: 13, type: 'samuel' },
+    { id: 'samuelSub', name: 'Leikkisukellusvene (Samuel)', icon: `<svg width="42" height="28" viewBox="0 0 46 30"><rect x="19" y="4" width="10" height="8" rx="2.5" fill="#ffd166" stroke="#c99700" stroke-width="1.5"/><line x1="24" y1="4" x2="24" y2="1" stroke="#c99700" stroke-width="2"/><ellipse cx="23" cy="18" rx="17" ry="9" fill="#ffd166" stroke="#c99700" stroke-width="1.8"/><circle cx="16" cy="18" r="3" fill="#4cc9f0" stroke="#1d3557" stroke-width="1.2"/><circle cx="26" cy="18" r="3" fill="#4cc9f0" stroke="#1d3557" stroke-width="1.2"/><rect x="3" y="15" width="4" height="6" rx="1" fill="#e09f3e"/></svg>`, price: 15, type: 'samuel' },
+    { id: 'samuelWrench', name: 'Kultainen jakoavain (Samuel)', icon: `<svg width="36" height="28" viewBox="0 0 38 30"><g transform="rotate(-35 19 15)"><rect x="14" y="6" width="8" height="20" rx="3" fill="#ffd166" stroke="#c99700" stroke-width="1.5"/><circle cx="18" cy="6" r="6" fill="#ffd166" stroke="#c99700" stroke-width="1.5"/><rect x="15.5" y="1" width="5" height="6" fill="#162e36"/></g></svg>`, price: 14, type: 'samuel' },
+    { id: 'duck', name: 'Kelluva kumiankka', icon: `<svg width="36" height="28" viewBox="0 0 40 30"><ellipse cx="18" cy="20" rx="13" ry="8" fill="#ffd166" stroke="#e09f3e" stroke-width="1.5"/><circle cx="25" cy="11" r="7" fill="#ffd166" stroke="#e09f3e" stroke-width="1.5"/><polygon points="31,10 38,13 31,16" fill="#ff9f1c"/><circle cx="27" cy="9" r="1.5" fill="#1d3557"/></svg>`, price: 10, type: 'decor' },
+    { id: 'sakura', name: 'Kirsikkapuu', icon: `<svg width="36" height="30" viewBox="0 0 40 34"><rect x="17" y="18" width="6" height="14" rx="2" fill="#6f4e37"/><circle cx="20" cy="12" r="10" fill="#ffafcc"/><circle cx="12" cy="15" r="7" fill="#ff758f"/><circle cx="28" cy="15" r="7" fill="#ffc2d1"/></svg>`, price: 15, type: 'decor' },
+    { id: 'lights', name: 'Juhlavalot', icon: `<svg width="42" height="26" viewBox="0 0 46 26"><path d="M3 6 Q23 18 43 6" stroke="#94a3b8" stroke-width="2" fill="none"/><circle cx="9" cy="10" r="4" fill="#ffe066"/><circle cx="18" cy="14" r="4" fill="#72efdd"/><circle cx="28" cy="14" r="4" fill="#ff758f"/><circle cx="37" cy="10" r="4" fill="#ffe066"/></svg>`, price: 12, type: 'decor' },
+    { id: 'rainbow', name: 'Sateenkaari', icon: `<svg width="40" height="26" viewBox="0 0 44 26"><g fill="none" stroke-width="3"><path d="M4 22 A18 16 0 0 1 40 22" stroke="#ff595e"/><path d="M7 22 A15 13 0 0 1 37 22" stroke="#ffca3a"/><path d="M10 22 A12 10 0 0 1 34 22" stroke="#8ac926"/><path d="M13 22 A9 7 0 0 1 31 22" stroke="#1982c4"/></g></svg>`, price: 18, type: 'decor' },
+    { id: 'miniCapy', name: 'Ystäväkapybara (Mini-Kalle)', icon: `<svg width="38" height="28" viewBox="0 0 42 30"><ellipse cx="18" cy="19" rx="13" ry="9" fill="#a47148"/><ellipse cx="29" cy="12" rx="8" ry="6.5" fill="#a47148"/><circle cx="32" cy="10" r="1.4" fill="#2b1b12"/><ellipse cx="24" cy="6" rx="2.5" ry="3.5" fill="#8b5a2b"/><ellipse cx="29" cy="4" rx="3.5" ry="2.5" fill="#ffe066"/></svg>`, price: 20, type: 'decor' }
+  ];
+
+  // --- State ---
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let viewW = 1024, viewH = 600, dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = window.innerWidth; viewH = window.innerHeight;
+    canvas.width = viewW * dpr; canvas.height = viewH * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const state = {
+    mode: 'title', prevMode: 'title',
+    levelIdx: 0, storyIdx: 0,
+    lemons: 10, crystals: 0,
+    cameraX: 0, time: 0,
+    powerUp: null, powerTimer: 0,
+    particles: [], ambient: [],
+    fruits: [], moving: [],
+    keys: { left: false, right: false, jump: false, jumpJustPressed: false },
+    maze: {},
+    confetti: [],
+    switches: [],
+    slide: { dist: 0, maxDist: 2800, speed: 340, playerY: 0, playerVy: 0, onGround: true, rocks: [], lemons: [], done: false },
+    swim: { dist: 0, maxDist: 2600, speed: 240, y: 260, vy: 0, pearls: [], jellies: [], crystals: [], done: false },
+    shop: { owned: {}, equipped: {}, hat: 'lemon' }
+  };
+
+  const player = {
+    x: 110, y: 320, vx: 0, vy: 0, w: 58, h: 42,
+    onGround: false, facing: 1, coyote: 0, runAnim: 0,
+    safeX: 110, safeY: 320,
+    scaleX: 1, scaleY: 1, idleTime: 0, geyserTrail: 0 // Squash & stretch + reactions
+  };
+
+
+  // --- Persistent Save (localStorage) ---
+  const SAVE_KEY = 'capy_kylpyla_2_save_v1';
+  function saveProgress() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        owned: state.shop.owned,
+        equipped: state.shop.equipped,
+        hat: state.shop.hat,
+        lemons: state.lemons,
+        crystals: state.crystals
+      }));
+    } catch (e) {}
+  }
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (data && typeof data === 'object') {
+        if (data.owned && typeof data.owned === 'object') state.shop.owned = data.owned;
+        if (data.equipped && typeof data.equipped === 'object') state.shop.equipped = data.equipped;
+        else {
+          state.shop.equipped = {};
+          Object.keys(state.shop.owned).forEach(k => { if (state.shop.owned[k]) state.shop.equipped[k] = true; });
+        }
+        if (typeof data.hat === 'string') state.shop.hat = data.hat;
+        if (typeof data.lemons === 'number' && !Number.isNaN(data.lemons)) state.lemons = data.lemons;
+        if (typeof data.crystals === 'number' && !Number.isNaN(data.crystals)) state.crystals = data.crystals;
+      }
+    } catch (e) {}
+  }
+
+  // --- Ambient Particles ---
+  function initAmbient(type) {
+    state.ambient = [];
+    const count = 32;
+    for (let i = 0; i < count; i++) {
+      state.ambient.push({
+        x: Math.random() * 1400,
+        y: Math.random() * 700,
+        r: 2 + Math.random() * 4,
+        vx: (Math.random() - 0.5) * 24,
+        vy: type === 'bubble' || type === 'steam' ? -18 - Math.random() * 28 : 16 + Math.random() * 26,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  function loadLevel(idx) {
+    state.levelIdx = idx;
+    const lvl = LEVELS[idx];
+    state.particles = [];
+    state.powerUp = null; state.powerTimer = 0; state.cameraX = 0;
+    state.confetti = [];
+    if (lvl.type === 'maze') {
+      initCircularMaze();
+      player.facing = 1;
+    } else if (lvl.type === 'slide') {
+      const rocks = [];
+      const lemons = [];
+      for (let rx = 520; rx < 2600; rx += 320) {
+        rocks.push({ x: rx + (Math.random() * 80 - 40), hit: false });
+      }
+      for (let lx = 260; lx < 2680; lx += 130) {
+        lemons.push({ x: lx, y: Math.random() > 0.5 ? 24 : 90, collected: false });
+      }
+      state.slide = { dist: 0, maxDist: 2800, speed: 340, playerY: 0, playerVy: 0, onGround: true, rocks, lemons, done: false };
+      player.facing = 1;
+    } else if (lvl.type === 'swim') {
+      const pearls = [], jellies = [], crystals = [];
+      for (let x = 240; x < 2480; x += 150) {
+        pearls.push({ x, y: 120 + Math.random() * 320, collected: false });
+      }
+      for (let x = 480; x < 2400; x += 340) {
+        jellies.push({ x, baseY: 160 + Math.random() * 240, phase: Math.random() * Math.PI * 2, hit: false });
+      }
+      crystals.push({ x: 950, y: 190, collected: false }, { x: 1850, y: 310, collected: false });
+      state.swim = { dist: 0, maxDist: 2600, speed: 240, y: 260, vy: 0, pearls, jellies, crystals, done: false };
+      player.facing = 1;
+    } else {
+      state.fruits = lvl.fruits.map(f => ({ ...f, collected: false, bobOffset: Math.random() * Math.PI * 2 }));
+      state.moving = lvl.moving.map(m => ({ ...m, startX: m.x, startY: m.y, prevX: m.x, prevY: m.y }));
+      initAmbient(lvl.theme.particle);
+      player.x = 110; player.y = 320; player.vx = 0; player.vy = 0;
+      player.safeX = 110; player.safeY = 320; player.facing = 1;
+      player.onGround = false; player.scaleX = 1; player.scaleY = 1;
+      state.helpers = (lvl.helpers || []).map(h => ({ ...h, progress: 0 }));
+      state.enemies = (lvl.enemies || []).map(e => ({ ...e }));
+      state.switches = (lvl.switches || []).map(s => ({ ...s, active: false, timer: 0 }));
+    }
+    updateHUD();
+  }
+
+  function updateHUD() {
+    const lvl = LEVELS[state.levelIdx];
+    document.getElementById('level-pill').textContent = lvl.name;
+    document.getElementById('hud-lemons').textContent = state.lemons;
+    document.getElementById('hud-crystals').textContent = state.crystals;
+    const pPill = document.getElementById('powerup-pill');
+    if (lvl.type === 'platformer' && state.powerUp && state.powerTimer > 0) {
+      pPill.style.display = 'inline-flex';
+      const meta = {
+        pineapple: { icon: '🍍', text: 'Liito' },
+        coconut: { icon: '🥥', text: 'Supervauhti' },
+        dragonfruit: { icon: '🐉', text: 'Valo & Magneetti' }
+      }[state.powerUp];
+      document.getElementById('powerup-icon').textContent = meta.icon;
+      document.getElementById('powerup-text').textContent = meta.text;
+      document.getElementById('powerup-time').textContent = `${Math.ceil(state.powerTimer)}s`;
+    } else {
+      pPill.style.display = 'none';
+    }
+  }
+
+  function spawnParticles(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 190;
+      state.particles.push({
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 60,
+        size: 3 + Math.random() * 6, color, life: 0.4 + Math.random() * 0.45, maxLife: 0.85
+      });
+    }
+  }
+
+  // --- New, More Challenging Verified Solvable Circular Maze (6 rings, 12 sectors + crystals) ---
+  function initCircularMaze() {
+    const rings = 6, sectors = 12;
+    const radialWalls = Array.from({ length: rings }, () => Array(sectors).fill(false));
+    const ringWalls = Array.from({ length: rings }, () => Array(sectors).fill(true));
+
+    // Uudet kehäaukot (sisäänpäin pääsy)
+    ringWalls[0][3] = false; ringWalls[0][9] = false;
+    ringWalls[1][7] = false; ringWalls[1][1] = false;
+    ringWalls[2][10] = false; ringWalls[2][4] = false;
+    ringWalls[3][2] = false; ringWalls[3][8] = false;
+    ringWalls[4][5] = false; ringWalls[4][11] = false;
+    ringWalls[5][0] = false; // Maaliaukko suoraan kello 12 yläpuolella
+
+    // Uudet säteittäiset seinät (umpikujia ja kiemuroita)
+    radialWalls[0][5] = true; radialWalls[0][8] = true; radialWalls[0][11] = true;
+    radialWalls[1][4] = true; radialWalls[1][8] = true;
+    radialWalls[2][2] = true; radialWalls[2][5] = true; radialWalls[2][9] = true;
+    radialWalls[3][1] = true; radialWalls[3][6] = true; radialWalls[3][10] = true;
+    radialWalls[4][3] = true; radialWalls[4][7] = true;
+    radialWalls[5][2] = true; radialWalls[5][6] = true; radialWalls[5][9] = true;
+
+    const lemons = [
+      { r: 0, s: 2, collected: false }, { r: 0, s: 6, collected: false },
+      { r: 1, s: 5, collected: false }, { r: 1, s: 10, collected: false },
+      { r: 2, s: 0, collected: false }, { r: 2, s: 7, collected: false },
+      { r: 3, s: 3, collected: false }, { r: 3, s: 9, collected: false },
+      { r: 4, s: 1, collected: false }, { r: 4, s: 8, collected: false },
+      { r: 5, s: 4, collected: false }, { r: 5, s: 11, collected: false }
+    ];
+    state.maze = { rings, sectors, radialWalls, ringWalls, r: 0, s: 0, lemons, won: false, btn: { r: 4, s: 10 }, gateOpen: false, gate: { r: 5, s: 0 } };
+  }
+
+  function canMoveMazePolar(dir) {
+    const m = state.maze;
+    if (dir === 'in') {
+      if (m.ringWalls[m.r][m.s]) return null;
+      if (m.r === m.rings - 1) {
+        if (!m.gateOpen) return null; // Kristalliportti on kiinni kunnes nappia painetaan!
+        return { win: true, r: m.r, s: m.s };
+      }
+      return { r: m.r + 1, s: m.s };
+    }
+    if (dir === 'out') {
+      if (m.r === 0 || m.ringWalls[m.r - 1][m.s]) return null;
+      return { r: m.r - 1, s: m.s };
+    }
+    if (dir === 'cw') {
+      if (m.radialWalls[m.r][m.s]) return null;
+      return { r: m.r, s: (m.s + 1) % m.sectors };
+    }
+    if (dir === 'ccw') {
+      const prevS = (m.s - 1 + m.sectors) % m.sectors;
+      if (m.radialWalls[m.r][prevS]) return null;
+      return { r: m.r, s: prevS };
+    }
+    return null;
+  }
+
+  function tryMoveMazeScreen(screenDir) {
+    if (state.mode !== 'playing' || LEVELS[state.levelIdx].type !== 'maze') return;
+    const m = state.maze;
+    if (m.won) return;
+    const targetVec = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[screenDir];
+    if (!targetVec) return;
+    const sectorAngle = (Math.PI * 2) / m.sectors;
+    const startOffset = -Math.PI / 2 - sectorAngle / 2;
+    const curAng = startOffset + (m.s + 0.5) * sectorAngle;
+    const curRad = m.rings - (m.r + 0.5);
+    const curX = Math.cos(curAng) * curRad, curY = Math.sin(curAng) * curRad;
+
+    const candidates = ['in', 'out', 'cw', 'ccw'].map(dir => {
+      const res = canMoveMazePolar(dir);
+      if (!res) return null;
+      let nx, ny;
+      if (res.win) { nx = 0; ny = 0; }
+      else {
+        const a = startOffset + (res.s + 0.5) * sectorAngle;
+        const rad = m.rings - (res.r + 0.5);
+        nx = Math.cos(a) * rad; ny = Math.sin(a) * rad;
+      }
+      const dx = nx - curX, dy = ny - curY, len = Math.hypot(dx, dy) || 1;
+      return { res, dot: (dx / len) * targetVec.x + (dy / len) * targetVec.y, dx };
+    }).filter(Boolean).filter(c => c.dot > 0.35).sort((a, b) => b.dot - a.dot);
+
+    if (!candidates.length) { AudioFX.playTone(150, 0.08, 'sine', 0.07); return; }
+    const best = candidates[0];
+    if (best.res.win) { m.won = true; triggerLevelComplete(); return; }
+    m.r = best.res.r; m.s = best.res.s;
+    if (best.dx > 0.05) player.facing = 1;
+    if (best.dx < -0.05) player.facing = -1;
+    AudioFX.playTone(460, 0.06, 'sine', 0.08, 520);
+    if (!m.gateOpen && m.btn && m.r === m.btn.r && m.s === m.btn.s) {
+      m.gateOpen = true;
+      AudioFX.crystal();
+      spawnParticles(viewW / 2, viewH / 2, '#72efdd', 18);
+    }
+    // Nappi & Kristalliportti
+    if (m.btn) {
+      const brad = outerR - (m.btn.r + 0.5) * ringThick;
+      const bang = startOffset + (m.btn.s + 0.5) * sectorAngle;
+      ctx.fillStyle = m.gateOpen ? '#06d6a0' : '#ff595e';
+      ctx.beginPath(); ctx.arc(cx + Math.cos(bang) * brad, cy + Math.sin(bang) * brad, ringThick * 0.34, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.max(9, Math.floor(ringThick * 0.25))}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(m.gateOpen ? '✓' : '!', cx + Math.cos(bang) * brad, cy + Math.sin(bang) * brad + 1);
+    }
+    if (!m.gateOpen) {
+      ctx.save();
+      ctx.strokeStyle = '#72efdd'; ctx.lineWidth = Math.max(5, Math.floor(outerR * 0.035));
+      ctx.beginPath(); ctx.arc(cx, cy, innerR + 3, startOffset, startOffset + sectorAngle); ctx.stroke();
+      ctx.restore();
+    }
+    for (const l of m.lemons) {
+      if (!l.collected && l.r === m.r && l.s === m.s) {
+        l.collected = true; state.lemons++; AudioFX.lemon(); saveProgress(); updateHUD();
+      }
+    }
+  }
+
+  // --- Shop & Overlays ---
+  function setOverlay(id) {
+    document.querySelectorAll('.overlay').forEach(el => el.classList.remove('active'));
+    if (id) document.getElementById(id).classList.add('active');
+    const tc = document.getElementById('touch-controls');
+    if (state.mode === 'playing') {
+      tc.classList.add('visible');
+      if (LEVELS[state.levelIdx].type === 'maze') tc.classList.add('maze-mode');
+      else tc.classList.remove('maze-mode');
+    } else tc.classList.remove('visible');
+  }
+
+  function openShop() {
+    state.prevMode = state.mode;
+    state.mode = 'shop';
+    renderShop();
+    setOverlay('overlay-shop');
+  }
+
+  function renderShop() {
+    document.getElementById('shop-lemons').textContent = state.lemons;
+    document.getElementById('shop-preview').innerHTML = svgSpaScene();
+    const grid = document.getElementById('shop-grid');
+    grid.innerHTML = '';
+    SHOP_ITEMS.forEach(item => {
+      const owned = !!state.shop.owned[item.id];
+      const isOn = item.type === 'hat'
+        ? (state.shop.hat === item.id)
+        : (owned && state.shop.equipped[item.id] !== false);
+      const div = document.createElement('div');
+      div.className = 'shop-item' + (owned ? ' owned' : '');
+      div.innerHTML = `<div class="shop-icon">${item.icon}</div><div class="shop-name">${item.name}</div>`;
+      const btn = document.createElement('button');
+      btn.className = 'shop-btn' + (isOn ? ' equipped' : '');
+      if (owned) {
+        if (item.type === 'hat') {
+          btn.textContent = isOn ? 'Päällä ✓ (Ota pois)' : 'Laita päähän';
+          btn.onclick = () => {
+            state.shop.hat = isOn ? 'lemon' : item.id;
+            AudioFX.buy(); saveProgress(); renderShop();
+          };
+        } else {
+          btn.textContent = isOn ? 'Päällä ✓ (Ota pois)' : 'Laita päälle';
+          btn.onclick = () => {
+            state.shop.equipped[item.id] = !isOn;
+            AudioFX.buy(); saveProgress(); renderShop();
+          };
+        }
+      } else {
+        btn.textContent = `Osta ${item.price} 🍋`;
+        btn.disabled = state.lemons < item.price;
+        btn.onclick = () => {
+          if (state.lemons >= item.price) {
+            state.lemons -= item.price;
+            state.shop.owned[item.id] = true;
+            state.shop.equipped[item.id] = true;
+            if (item.type === 'hat') state.shop.hat = item.id;
+            AudioFX.buy(); saveProgress(); updateHUD(); renderShop();
+          }
+        };
+      }
+      div.appendChild(btn);
+      grid.appendChild(div);
+    });
+    const preview = document.getElementById('shop-preview');
+    if (preview && !preview.dataset.minigameBound) {
+      preview.dataset.minigameBound = '1';
+      preview.addEventListener('click', (e) => {
+        AudioFX.init();
+        const rect = preview.getBoundingClientRect();
+        const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
+        if (relY < 0.32 && state.shop.owned.lights) {
+          // Juhlavalojen kimallusääni
+          [880, 1174, 1568].forEach((f, i) => setTimeout(() => AudioFX.playTone(f, 0.12, 'sine', 0.1), i * 55));
+        } else if (relX > 0.72 && state.shop.owned.miniCapy) {
+          // Ystäväkapybaran (Mini-Kallen) iloinen piip-ääni!
+          AudioFX.playTone(880, 0.06, 'sine', 0.12, 1180);
+          setTimeout(() => AudioFX.playTone(1046, 0.06, 'triangle', 0.1, 1320), 65);
+        } else if (relX < 0.32 && state.shop.owned.duck) {
+          // Kumiankan iloinen vinkaisu + vesiloiskahdus
+          AudioFX.playTone(980, 0.08, 'sine', 0.14, 1320);
+          setTimeout(() => AudioFX.playTone(1120, 0.09, 'sine', 0.12, 860), 75);
+          setTimeout(() => AudioFX.playTone(260, 0.1, 'triangle', 0.06, 480), 140);
+        } else {
+          // Kallen tyytyväinen tsirp-ääni
+          AudioFX.playTone(520, 0.09, 'triangle', 0.12, 760);
+          setTimeout(() => AudioFX.playTone(620, 0.08, 'sine', 0.1, 880), 80);
+        }
+        preview.style.transform = 'scale(1.02)';
+        setTimeout(() => { preview.style.transform = ''; }, 140);
+      });
+    }
+  }
+
+  function openStory(idx) {
+    state.levelIdx = idx; state.storyIdx = 0; state.mode = 'story';
+    if (LEVELS[idx].type === 'maze') initCircularMaze();
+    renderStage('story-stage'); showStoryLine(); setOverlay('overlay-story');
+  }
+
+  function showStoryLine() {
+    const lvl = LEVELS[state.levelIdx];
+    const line = lvl.story[state.storyIdx];
+    document.getElementById('story-title').textContent = lvl.name;
+    document.getElementById('story-speaker').textContent = line.speaker;
+    document.getElementById('story-text').textContent = line.text;
+    const isLast = state.storyIdx >= lvl.story.length - 1;
+    const actions = document.getElementById('story-actions');
+    actions.innerHTML = '';
+    const b = document.createElement('button');
+    b.className = 'btn btn-primary';
+    b.textContent = isLast ? 'Pelaa maailma! ▶' : 'Seuraava ▶';
+    b.onclick = () => { AudioFX.init(); if (!isLast) { state.storyIdx++; showStoryLine(); } else startPlayingLevel(); };
+    actions.appendChild(b);
+  }
+
+  function startPlayingLevel() {
+    loadLevel(state.levelIdx); state.mode = 'playing'; setOverlay(null);
+    AudioFX.init(); AudioFX.startMusic(LEVELS[state.levelIdx].musicTheme);
+  }
+
+  function spawnConfetti() {
+    const colors = ['#ffd166', '#ff758f', '#72efdd', '#06d6a0', '#3a86ff', '#fff'];
+    state.confetti = [];
+    for (let i = 0; i < 65; i++) {
+      state.confetti.push({
+        x: Math.random() * viewW,
+        y: -20 - Math.random() * 140,
+        vx: (Math.random() - 0.5) * 160,
+        vy: 90 + Math.random() * 180,
+        size: 6 + Math.random() * 6,
+        color: colors[i % colors.length],
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 8
+      });
+    }
+  }
+
+  function triggerLevelComplete() {
+    spawnConfetti();
+    state.mode = 'complete'; AudioFX.win();
+    const lvl = LEVELS[state.levelIdx];
+    const stage = document.getElementById('complete-stage');
+    const actions = document.getElementById('complete-actions');
+    actions.innerHTML = '';
+    if (lvl.isFinal) {
+      stage.classList.add('spa-finale'); stage.innerHTML = svgSpaScene();
+      document.getElementById('complete-title').textContent = 'Kristallikylpylä loistaa! 🎉';
+      document.getElementById('complete-stats').textContent = `Olivia, Samuel ja Kalle pääsivät juhlimaan! Keräsit ${state.crystals} kristallia ja sinulla on ${state.lemons} sitruunaa!`;
+      const shopBtn = document.createElement('button'); shopBtn.className = 'btn btn-cyan'; shopBtn.textContent = '🛍️ Koristele kylpylää'; shopBtn.onclick = () => openShop();
+      const repBtn = document.createElement('button'); repBtn.className = 'btn btn-primary'; repBtn.textContent = 'Aloita alusta ↻'; repBtn.onclick = () => openStory(0);
+      actions.appendChild(shopBtn); actions.appendChild(repBtn);
+    } else {
+      renderStage('complete-stage');
+      document.getElementById('complete-title').textContent = `${lvl.name} läpi! ✨`;
+      document.getElementById('complete-stats').textContent = `Hienoa työtä! Sitruunoita: ${state.lemons} | Kristalleja: ${state.crystals}.`;
+      const shopBtn = document.createElement('button'); shopBtn.className = 'btn btn-cyan'; shopBtn.textContent = '🛍️ Kylpyläkauppa'; shopBtn.onclick = () => openShop();
+      const nextBtn = document.createElement('button'); nextBtn.className = 'btn btn-primary'; nextBtn.textContent = `Seuraava: ${LEVELS[state.levelIdx + 1].name} ▶`; nextBtn.onclick = () => openStory(state.levelIdx + 1);
+      actions.appendChild(shopBtn); actions.appendChild(nextBtn);
+    }
+    setOverlay('overlay-complete');
+  }
+
+  // --- Controls ---
+  window.addEventListener('keydown', e => {
+    const isMaze = state.mode === 'playing' && LEVELS[state.levelIdx].type === 'maze';
+    if (isMaze) {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') { tryMoveMazeScreen('left'); e.preventDefault(); }
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') { tryMoveMazeScreen('right'); e.preventDefault(); }
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') { tryMoveMazeScreen('up'); e.preventDefault(); }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') { tryMoveMazeScreen('down'); e.preventDefault(); }
+      return;
+    }
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      if (!state.keys.jump) state.keys.jumpJustPressed = true;
+      state.keys.jump = true;
+      if (state.mode === 'playing') e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') state.keys.jump = false;
+  });
+
+  function bindTouch(id, keyName) {
+    const btn = document.getElementById(id);
+    const on = e => { e.preventDefault(); AudioFX.init(); if (keyName === 'jump' && !state.keys.jump) state.keys.jumpJustPressed = true; state.keys[keyName] = true; btn.classList.add('pressed'); };
+    const off = e => { e.preventDefault(); state.keys[keyName] = false; btn.classList.remove('pressed'); };
+    btn.addEventListener('touchstart', on, { passive: false }); btn.addEventListener('touchend', off, { passive: false });
+    btn.addEventListener('mousedown', on); btn.addEventListener('mouseup', off); btn.addEventListener('mouseleave', off);
+  }
+  bindTouch('tc-left', 'left'); bindTouch('tc-right', 'right'); bindTouch('tc-jump', 'jump');
+
+  function bindMazeTouch(id, dir) {
+    const btn = document.getElementById(id);
+    const tap = e => { e.preventDefault(); AudioFX.init(); tryMoveMazeScreen(dir); btn.classList.add('pressed'); setTimeout(() => btn.classList.remove('pressed'), 120); };
+    btn.addEventListener('touchstart', tap, { passive: false }); btn.addEventListener('mousedown', tap);
+  }
+  bindMazeTouch('tc-m-up', 'up'); bindMazeTouch('tc-m-down', 'down'); bindMazeTouch('tc-m-left', 'left'); bindMazeTouch('tc-m-right', 'right');
+
+  document.getElementById('btn-start').onclick = () => { AudioFX.init(); openStory(0); };
+  document.getElementById('btn-open-shop-title').onclick = () => openShop();
+  document.getElementById('btn-shop').onclick = () => openShop();
+  document.getElementById('btn-close-shop').onclick = () => {
+    state.mode = state.prevMode === 'playing' ? 'playing' : state.prevMode;
+    if (state.mode === 'playing') setOverlay(null);
+    else if (state.mode === 'title') setOverlay('overlay-title');
+    else setOverlay('overlay-complete');
+  };
+  document.getElementById('btn-restart').onclick = () => { if (state.mode === 'playing') startPlayingLevel(); };
+  document.getElementById('btn-audio').onclick = e => { const on = AudioFX.toggle(); e.currentTarget.textContent = on ? '🔊 Äänet' : '🔇 Äänet pois'; };
+
+  const lvlSel = document.getElementById('level-select');
+  LEVELS.forEach((l, i) => {
+    const b = document.createElement('button'); b.className = 'lvl-chip'; b.textContent = l.name;
+    b.onclick = () => { AudioFX.init(); openStory(i); };
+    lvlSel.appendChild(b);
+  });
+
+  renderStage('title-stage');
+
+  // --- Physics & Update ---
+  function update(dt) {
+    state.time += dt;
+    // Konfettisade
+    if (state.confetti && state.confetti.length) {
+      for (let i = state.confetti.length - 1; i >= 0; i--) {
+        const c = state.confetti[i];
+        c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vrot * dt;
+        if (c.y > viewH + 30) state.confetti.splice(i, 1);
+      }
+    }
+    if (state.mode !== 'playing') return;
+    const lvl = LEVELS[state.levelIdx];
+    if (lvl.type === 'maze') return;
+    if (lvl.type === 'slide') {
+      const sl = state.slide;
+      if (sl.done) return;
+      sl.dist += sl.speed * dt;
+      if (state.keys.jumpJustPressed && sl.onGround) {
+        sl.playerVy = -580; sl.onGround = false; AudioFX.jump();
+      }
+      state.keys.jumpJustPressed = false;
+      sl.playerVy = Math.min(800, sl.playerVy + 1500 * dt);
+      sl.playerY += sl.playerVy * dt;
+      if (sl.playerY >= 0) { sl.playerY = 0; sl.playerVy = 0; sl.onGround = true; }
+      for (const l of sl.lemons) {
+        if (!l.collected && Math.abs(l.x - sl.dist) < 38 && Math.abs(-sl.playerY - l.y) < 42) {
+          l.collected = true; state.lemons++; AudioFX.lemon(); saveProgress(); updateHUD();
+        }
+      }
+      for (const r of sl.rocks) {
+        if (!r.hit && Math.abs(r.x - sl.dist) < 32 && sl.playerY > -28) {
+          r.hit = true; sl.playerVy = -260; AudioFX.playTone(180, 0.14, 'sawtooth', 0.1, 90);
+        }
+      }
+      if (sl.dist >= sl.maxDist) { sl.done = true; triggerLevelComplete(); }
+      return;
+    }
+    if (lvl.type === 'swim') {
+      const sw = state.swim;
+      if (sw.done) return;
+      sw.dist += sw.speed * dt;
+      // Uiminen: pidä hyppy/ylös pohjassa noustaksesi, painovoima vetää lempeästi alas
+      if (state.keys.jump || state.keys.jumpJustPressed) {
+        sw.vy = Math.max(-290, sw.vy - 950 * dt);
+        if (Math.random() < 0.25) spawnParticles(viewW * 0.22 - 18, sw.y, 'rgba(255,255,255,0.75)', 1);
+      } else {
+        sw.vy = Math.min(240, sw.vy + 520 * dt);
+      }
+      state.keys.jumpJustPressed = false;
+      sw.y = Math.max(95, Math.min(viewH - 70, sw.y + sw.vy * dt));
+      const px = viewW * 0.22;
+      for (const p of sw.pearls) {
+        if (!p.collected && Math.abs(px - (px + (p.x - sw.dist))) < 34 && Math.abs(sw.y - p.y) < 34) {
+          p.collected = true; state.lemons++; AudioFX.lemon(); saveProgress(); updateHUD();
+        }
+      }
+      for (const c of sw.crystals) {
+        if (!c.collected && Math.abs(c.x - sw.dist) < 36 && Math.abs(sw.y - c.y) < 38) {
+          c.collected = true; state.crystals++; AudioFX.crystal(); saveProgress(); updateHUD();
+        }
+      }
+      for (const j of sw.jellies) {
+        const jy = j.baseY + Math.sin(state.time * 2.5 + j.phase) * 45;
+        if (!j.hit && Math.abs(j.x - sw.dist) < 34 && Math.abs(sw.y - jy) < 36) {
+          j.hit = true; sw.vy = -220;
+          AudioFX.playTone(190, 0.2, 'sawtooth', 0.1, 90);
+          spawnParticles(px, sw.y, '#ff758f', 12);
+          sw.dist = Math.max(0, sw.dist - 220); // Pieni takaiskuhuokaus
+        }
+      }
+      if (sw.dist >= sw.maxDist) { sw.done = true; triggerLevelComplete(); }
+      return;
+    }
+
+    if (state.powerTimer > 0) {
+      state.powerTimer -= dt;
+      if (state.powerTimer <= 0) { state.powerUp = null; state.powerTimer = 0; }
+      updateHUD();
+    }
+
+    // Ambient particles
+    for (const a of state.ambient) {
+      a.x += (a.vx + Math.sin(state.time + a.phase) * 14) * dt;
+      a.y += a.vy * dt;
+      if (a.y < -20) a.y = 650;
+      if (a.y > 680) a.y = -10;
+      if (a.x < -20) a.x = 1380;
+      if (a.x > 1400) a.x = -10;
+    }
+
+    // Nappikytkimet liikkuville tasoille
+    let movingPaused = false;
+    for (const sw of (state.switches || [])) {
+      if (sw.timer > 0) { sw.timer = Math.max(0, sw.timer - dt); sw.active = sw.timer > 0; }
+      if (Math.abs((player.x + player.w / 2) - sw.x) < 28 && Math.abs((player.y + player.h) - sw.y) < 22 && player.vy >= 0) {
+        if (!sw.active) { AudioFX.playTone(540, 0.1, 'triangle', 0.14, 720); spawnParticles(sw.x, sw.y - 6, '#ffd166', 10); }
+        sw.active = true; sw.timer = 4.0;
+      }
+      if (sw.active) movingPaused = true;
+    }
+    for (const m of state.moving) {
+      m.prevX = m.x; m.prevY = m.y;
+      if (!movingPaused) {
+        m.x = m.startX + Math.sin(state.time * m.speed) * m.dx;
+        m.y = m.startY + Math.sin(state.time * m.speed) * m.dy;
+      }
+    }
+
+    const maxSpeed = state.powerUp === 'coconut' ? 385 : 280;
+    if (state.keys.left) { player.vx = -maxSpeed; player.facing = -1; player.runAnim += dt * 13; player.idleTime = 0; }
+    else if (state.keys.right) { player.vx = maxSpeed; player.facing = 1; player.runAnim += dt * 13; player.idleTime = 0; }
+    else {
+      player.vx *= Math.pow(0.001, dt);
+      if (Math.abs(player.vx) < 4) player.vx = 0;
+      if (player.onGround) player.idleTime += dt;
+    }
+    // Juoksupöly
+    if (player.onGround && Math.abs(player.vx) > 90 && Math.random() < 0.25) {
+      state.particles.push({
+        x: player.x + player.w / 2 - player.facing * 18,
+        y: player.y + player.h - 2,
+        vx: -player.facing * (25 + Math.random() * 35),
+        vy: -15 - Math.random() * 25,
+        size: 3 + Math.random() * 3, color: '#e9d8a6', life: 0.3, maxLife: 0.3
+      });
+    }
+    // Geysir-höyryvana
+    if (player.geyserTrail > 0) {
+      player.geyserTrail = Math.max(0, player.geyserTrail - dt);
+      if (Math.random() < 0.6) {
+        state.particles.push({
+          x: player.x + player.w / 2 + (Math.random() - 0.5) * 16,
+          y: player.y + player.h,
+          vx: (Math.random() - 0.5) * 20, vy: 20 + Math.random() * 30,
+          size: 5 + Math.random() * 5, color: 'rgba(202,240,248,0.85)', life: 0.35, maxLife: 0.35
+        });
+      }
+    }
+
+    if (player.onGround) player.coyote = 0.14;
+    else player.coyote = Math.max(0, player.coyote - dt);
+
+    if (state.keys.jumpJustPressed && player.coyote > 0) {
+      player.vy = -630; player.onGround = false; player.coyote = 0;
+      player.scaleX = 0.82; player.scaleY = 1.24; // Stretch on jump
+      AudioFX.jump();
+      spawnParticles(player.x + player.w / 2, player.y + player.h, '#ffffff', 7);
+    }
+    state.keys.jumpJustPressed = false;
+
+    // Pineapple glide
+    const isGliding = state.powerUp === 'pineapple' && state.keys.jump && player.vy > 0;
+    const grav = isGliding ? 320 : 1480;
+    player.vy = Math.min(isGliding ? 160 : 900, player.vy + grav * dt);
+
+    player.x += player.vx * dt;
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.w > lvl.worldW) player.x = lvl.worldW - player.w;
+
+    const wasGround = player.onGround;
+    const prevBottom = player.y + player.h;
+    player.y += player.vy * dt;
+    player.onGround = false;
+
+    // Olivia & Samuel auttavat tasoissa: silta, vipu-hissi tai tuulenpuuska!
+    const helperBridges = [];
+    for (const h of (state.helpers || [])) {
+      const dist = Math.abs((player.x + player.w / 2) - h.x);
+      if (dist < 240) {
+        h.progress = Math.min(1, h.progress + dt * 2.2);
+        if (!h.giftGiven && h.progress > 0.85) {
+          h.giftGiven = true;
+          if (h.who === 'olivia') {
+            state.fruits.push({ x: h.x + (player.x > h.x ? 35 : -35), y: h.y - 68, type: 'lemon', collected: false, bobOffset: 0 });
+            spawnParticles(h.x, h.y - 50, '#ffe066', 10);
+          } else {
+            state.powerUp = 'coconut'; state.powerTimer = Math.max(state.powerTimer, 5);
+            spawnParticles(h.x, h.y - 40, '#72efdd', 10);
+            updateHUD();
+          }
+          AudioFX.playTone(660, 0.12, 'triangle', 0.12, 880);
+        }
+      }
+      const role = h.role || 'bridge';
+      if (role === 'bridge' && h.progress > 0.75) {
+        helperBridges.push({ x: h.bridgeX, y: h.bridgeY, w: h.bridgeW, h: 16, floating: true });
+      } else if (role === 'lever') {
+        const active = h.progress > 0.35;
+        const elevY = h.elevY + (active ? (Math.sin(state.time * 1.9) * 0.5 + 0.5) * h.elevDY : 0);
+        h.curElevY = elevY;
+        helperBridges.push({ x: h.elevX, y: elevY, w: h.elevW, h: 18, floating: true });
+      } else if (role === 'wind' && h.progress > 0.25) {
+        const pcx = player.x + player.w / 2;
+        if (pcx > h.windX - h.windW / 2 && pcx < h.windX + h.windW / 2 && player.y > h.y - h.windH && player.y < h.y + 10) {
+          player.vy = Math.max(-520, player.vy - 1800 * dt);
+          player.onGround = false;
+        }
+      }
+    }
+
+    for (const p of [...lvl.platforms, ...state.moving, ...helperBridges]) {
+      const ox = player.x + player.w - 6 > p.x && player.x + 6 < p.x + p.w;
+      if (ox && player.vy >= 0 && prevBottom <= p.y + 18 && player.y + player.h >= p.y) {
+        player.y = p.y - player.h;
+        if (!wasGround && player.vy > 200) { player.scaleX = 1.24; player.scaleY = 0.78; } // Squash on land
+        player.vy = 0; player.onGround = true;
+        if (!p.floating && p.startX === undefined) {
+          player.safeX = Math.max(p.x + 12, Math.min(p.x + p.w - player.w - 12, player.x));
+          player.safeY = p.y - player.h - 6;
+        }
+        if (p.startX !== undefined) player.x += (p.x - p.prevX);
+      }
+    }
+
+    // Recover squash & stretch smoothly
+    player.scaleX += (1 - player.scaleX) * Math.min(1, dt * 12);
+    player.scaleY += (1 - player.scaleY) * Math.min(1, dt * 12);
+
+    // Vastustajat (partiointi, päälle hyppääminen ja osuma!)
+    for (const en of (state.enemies || [])) {
+      if (en.defeated) continue;
+      en.x += en.dir * en.speed * dt;
+      if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+      if (en.x >= en.maxX) { en.x = en.maxX; en.dir = -1; }
+      const ex = en.x;
+      const ey = en.kind === 'crab' ? en.y - 16 : en.y + Math.sin(state.time * 5 + en.minX) * 10;
+      const pcx = player.x + player.w / 2;
+      const pcy = player.y + player.h / 2;
+      const pBottom = player.y + player.h;
+      if (Math.hypot(pcx - ex, pcy - ey) < 36) {
+        // Päälle hyppääminen (Kalle tulee alaspäin ja jalat ovat vastustajan yläpuoliskossa)
+        if (player.vy > 0 && pBottom <= ey + 14) {
+          en.defeated = true;
+          player.vy = -560;
+          player.onGround = false;
+          player.scaleX = 1.2; player.scaleY = 0.82;
+          state.lemons++;
+          AudioFX.playTone(420, 0.14, 'triangle', 0.16, 780);
+          spawnParticles(ex, ey, '#ffe066', 14);
+          saveProgress();
+          updateHUD();
+        } else {
+          // Sivuosuma -> palauttaa tason alkuun
+          AudioFX.playTone(190, 0.25, 'sawtooth', 0.12, 85);
+          spawnParticles(pcx, pcy, '#ff758f', 16);
+          player.x = 110; player.y = 320;
+          player.vx = 0; player.vy = -180;
+          player.safeX = 110; player.safeY = 320;
+          state.cameraX = 0;
+          state.powerUp = null; state.powerTimer = 0;
+          updateHUD();
+          break;
+        }
+      }
+    }
+
+    // Geysers
+    for (const gy of (lvl.geysers || [])) {
+      const gDist = Math.hypot((player.x + player.w / 2) - gy.x, (player.y + player.h) - gy.y);
+      if (gDist < 170 && Math.random() < 0.03) {
+        // Kevyt höyryn suhahdus / kuplaääni geysirin lähellä
+        AudioFX.playTone(520 + Math.random() * 280, 0.06, 'sine', 0.025, 920);
+      }
+      if (Math.abs((player.x + player.w / 2) - gy.x) < 34 && Math.abs((player.y + player.h) - gy.y) < 36 && player.vy > -120) {
+        player.vy = -860; player.onGround = false; player.scaleX = 0.78; player.scaleY = 1.3; player.geyserTrail = 0.7;
+        AudioFX.geyser(); spawnParticles(gy.x, gy.y - 10, '#caf0f8', 14);
+      }
+    }
+
+    // Kevyt veden liplatus kun Kalle on lähellä vedenpintaa
+    if (player.y > 495 && player.y < 590 && Math.random() < 0.035) {
+      AudioFX.playTone(280 + Math.random() * 140, 0.08, 'sine', 0.02, 420);
+    }
+
+    // Kid-friendly water rescue
+    if (player.y > 610) {
+      AudioFX.splash(); spawnParticles(player.x + player.w / 2, 560, '#90e0ef', 16);
+      player.x = player.safeX; player.y = player.safeY - 40; player.vy = -260;
+    }
+
+    // Collect fruits & crystals
+    const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
+    for (const f of state.fruits) {
+      if (f.collected) continue;
+      const dx = cx - f.x, dy = cy - f.y, dist = Math.hypot(dx, dy);
+      if (state.powerUp === 'dragonfruit' && f.type === 'lemon' && dist < 240 && dist > 1) {
+        f.x += (dx / dist) * 360 * dt; f.y += (dy / dist) * 360 * dt;
+      }
+      if (dist < 42) {
+        f.collected = true;
+        if (f.type === 'lemon') { state.lemons++; AudioFX.lemon(); spawnParticles(f.x, f.y, '#ffe066', 10); saveProgress(); }
+        else if (f.type === 'crystal') { state.crystals++; AudioFX.crystal(); spawnParticles(f.x, f.y, '#72efdd', 18); saveProgress(); }
+        else { state.powerUp = f.type; state.powerTimer = 10; AudioFX.powerup(); spawnParticles(f.x, f.y, '#ff758f', 16); }
+        updateHUD();
+      }
+    }
+
+    if (Math.hypot(cx - lvl.goal.x, cy - (lvl.goal.y + 40)) < 70) triggerLevelComplete();
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 380 * dt; pt.life -= dt;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+
+    const targetCam = player.x - viewW * 0.36;
+    state.cameraX += (Math.max(0, Math.min(Math.max(0, lvl.worldW - viewW), targetCam)) - state.cameraX) * Math.min(1, dt * 6);
+  }
+
+  // --- 2.5D Rendering ---
+  function drawSwim() {
+    const sw = state.swim;
+    const bg = ctx.createLinearGradient(0, 0, 0, viewH);
+    bg.addColorStop(0, '#00b4d8'); bg.addColorStop(0.55, '#0077b6'); bg.addColorStop(1, '#023e8a');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, viewW, viewH);
+
+    // Valonsäteet vedessä
+    ctx.save(); ctx.globalAlpha = 0.12; ctx.fillStyle = '#caf0f8';
+    for (let i = 0; i < 4; i++) {
+      const rx = ((i * 310 - sw.dist * 0.12) % (viewW + 300)) - 80;
+      ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx + 90, 0); ctx.lineTo(rx - 40, viewH); ctx.lineTo(rx - 140, viewH); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+
+    // Edistymispalkki
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.roundRect(viewW / 2 - 120, 72, 240, 12, 6); ctx.fill();
+    ctx.fillStyle = '#72efdd';
+    ctx.beginPath(); ctx.roundRect(viewW / 2 - 120, 72, 240 * Math.min(1, sw.dist / sw.maxDist), 12, 6); ctx.fill();
+
+    const px = viewW * 0.22;
+    // Helmet / sitruunat
+    for (const p of sw.pearls) {
+      if (p.collected) continue;
+      const sx = px + (p.x - sw.dist);
+      if (sx < -40 || sx > viewW + 40) continue;
+      ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.ellipse(sx, p.y, 13, 9, -0.3, 0, Math.PI * 2); ctx.fill();
+    }
+    // Kristallit
+    for (const c of sw.crystals) {
+      if (c.collected) continue;
+      const sx = px + (c.x - sw.dist);
+      if (sx < -40 || sx > viewW + 40) continue;
+      ctx.fillStyle = '#72efdd';
+      ctx.beginPath(); ctx.moveTo(sx, c.y - 16); ctx.lineTo(sx + 12, c.y); ctx.lineTo(sx, c.y + 16); ctx.lineTo(sx - 12, c.y); ctx.closePath(); ctx.fill();
+    }
+    // Meduusat
+    for (const j of sw.jellies) {
+      const sx = px + (j.x - sw.dist);
+      if (sx < -60 || sx > viewW + 60) continue;
+      const jy = j.baseY + Math.sin(state.time * 2.5 + j.phase) * 45;
+      ctx.save(); ctx.translate(sx, jy);
+      ctx.fillStyle = j.hit ? 'rgba(255,117,143,0.45)' : 'rgba(255,117,143,0.9)';
+      ctx.beginPath(); ctx.arc(0, 0, 18, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,194,209,0.85)'; ctx.lineWidth = 2.5;
+      for (const tx of [-10, -3, 4, 11]) {
+        ctx.beginPath(); ctx.moveTo(tx, 0); ctx.lineTo(tx + Math.sin(state.time * 6 + tx) * 4, 20); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // Kalle uimassa
+    drawCapybara(px, sw.y, 1, false);
+    drawConfetti();
+  }
+
+  function drawSlide() {
+    const sl = state.slide;
+    const sky = ctx.createLinearGradient(0, 0, 0, viewH);
+    sky.addColorStop(0, '#00b4d8'); sky.addColorStop(1, '#caf0f8');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, viewW, viewH);
+
+    // Edistymispalkki
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.roundRect(viewW / 2 - 120, 72, 240, 12, 6); ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath(); ctx.roundRect(viewW / 2 - 120, 72, 240 * Math.min(1, sl.dist / sl.maxDist), 12, 6); ctx.fill();
+
+    const baseY = viewH * 0.68;
+    const px = viewW * 0.24;
+    // Bambuvesiliukumäki
+    const slopeGrad = ctx.createLinearGradient(0, baseY - 30, 0, viewH);
+    slopeGrad.addColorStop(0, '#48cae4'); slopeGrad.addColorStop(1, '#0077b6');
+    ctx.fillStyle = slopeGrad;
+    ctx.beginPath(); ctx.moveTo(0, baseY - 35); ctx.lineTo(viewW, baseY + 65); ctx.lineTo(viewW, viewH); ctx.lineTo(0, viewH); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 4;
+    for (let i = 0; i < 8; i++) {
+      const wx = ((i * 220 - (sl.dist * 1.1) % 220) + viewW) % (viewW + 220) - 100;
+      const wy = baseY - 20 + (wx / viewW) * 100;
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 55, wy + 8); ctx.stroke();
+    }
+    // Kivet
+    for (const r of sl.rocks) {
+      const sx = px + (r.x - sl.dist);
+      if (sx < -60 || sx > viewW + 60) continue;
+      const sy = baseY - 22 + ((sx - px) / viewW) * 100;
+      ctx.fillStyle = r.hit ? '#adb5bd' : '#6c757d';
+      ctx.beginPath(); ctx.ellipse(sx, sy, 22, 14, 0, Math.PI, 0); ctx.closePath(); ctx.fill();
+    }
+    // Sitruunat
+    for (const l of sl.lemons) {
+      if (l.collected) continue;
+      const sx = px + (l.x - sl.dist);
+      if (sx < -60 || sx > viewW + 60) continue;
+      const sy = baseY - 25 - l.y + ((sx - px) / viewW) * 100;
+      ctx.fillStyle = '#ffe066';
+      ctx.beginPath(); ctx.ellipse(sx, sy, 14, 10, -0.3, 0, Math.PI * 2); ctx.fill();
+    }
+    drawCapybara(px, baseY - 28 + sl.playerY, 1, false);
+    drawConfetti();
+  }
+
+  function drawConfetti() {
+    if (!state.confetti || !state.confetti.length) return;
+    ctx.save();
+    for (const c of state.confetti) {
+      ctx.save();
+      ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    const lvl = LEVELS[state.levelIdx];
+    if (lvl.type === 'maze') { drawMaze(); drawConfetti(); return; }
+    if (lvl.type === 'slide') { drawSlide(); return; }
+    if (lvl.type === 'swim') { drawSwim(); return; }
+    const t = lvl.theme;
+    const scale = Math.max(0.75, Math.min(1.25, viewH / 620));
+    const yOffset = (viewH / scale) - 590;
+
+    ctx.save();
+    const sky = ctx.createLinearGradient(0, 0, 0, viewH);
+    sky.addColorStop(0, t.skyTop); sky.addColorStop(1, t.skyBot);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, viewW, viewH);
+
+    // God rays
+    if (t.godRays) {
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = '#fff9db';
+      for (let i = 0; i < 4; i++) {
+        const rx = ((i * 340 - state.cameraX * 0.08) % (viewW + 400)) - 100;
+        ctx.beginPath();
+        ctx.moveTo(rx, 0); ctx.lineTo(rx + 120, 0);
+        ctx.lineTo(rx - 80, viewH); ctx.lineTo(rx - 220, viewH);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Parallax far & near hills
+    ctx.fillStyle = t.hillFar; ctx.beginPath(); ctx.moveTo(0, viewH);
+    for (let x = -50; x <= viewW + 100; x += 80) ctx.lineTo(x, viewH - (Math.sin((x + state.cameraX * 0.12) * 0.0045) * 60 + 225));
+    ctx.lineTo(viewW, viewH); ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = t.hillNear; ctx.beginPath(); ctx.moveTo(0, viewH);
+    for (let x = -50; x <= viewW + 100; x += 65) ctx.lineTo(x, viewH - (Math.sin((x + state.cameraX * 0.28) * 0.007 + 1.4) * 38 + 145));
+    ctx.lineTo(viewW, viewH); ctx.closePath(); ctx.fill();
+
+    ctx.scale(scale, scale);
+    ctx.translate(-state.cameraX, yOffset);
+
+    // Sparkling water
+    const waterGrad = ctx.createLinearGradient(0, 520, 0, 720);
+    waterGrad.addColorStop(0, t.water); waterGrad.addColorStop(1, '#023e8a');
+    ctx.fillStyle = waterGrad; ctx.fillRect(0, 535, lvl.worldW, 300);
+    // Veden aaltoilu ja kimmeltävät heijastukset
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    for (let wx = 0; wx < lvl.worldW; wx += 90) {
+      const wy = 542 + Math.sin(state.time * 2.5 + wx * 0.04) * 3;
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 38, wy); ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2.5D Extruded Platforms
+    const helperBridges = [];
+    for (const h of (state.helpers || [])) {
+      const role = h.role || 'bridge';
+      if (role === 'bridge' && h.progress > 0.75) {
+        helperBridges.push({ x: h.bridgeX, y: h.bridgeY, w: h.bridgeW, h: 16, floating: true });
+      } else if (role === 'lever') {
+        const ey = h.curElevY !== undefined ? h.curElevY : h.elevY;
+        helperBridges.push({ x: h.elevX, y: ey, w: h.elevW, h: 18, floating: true });
+      }
+    }
+
+    for (const p of [...lvl.platforms, ...state.moving, ...helperBridges]) {
+      ctx.fillStyle = p.secret ? '#b08968' : (p.floating ? '#5c3c27' : t.dirtSide);
+      ctx.beginPath(); ctx.roundRect(p.x + 12, p.y - 8, p.w, p.h, 12); ctx.fill();
+      ctx.fillStyle = p.secret ? '#ddb892' : t.dirt;
+      ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, p.h, 12); ctx.fill();
+      ctx.fillStyle = p.secret ? '#ffd166' : t.grassTop;
+      ctx.beginPath(); ctx.roundRect(p.x - 4, p.y - 4, p.w + 8, 22, 10); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.fillRect(p.x + 10, p.y, p.w - 20, 5);
+    }
+
+    // Geysers
+    for (const gy of (lvl.geysers || [])) {
+      ctx.fillStyle = '#adb5bd';
+      ctx.beginPath(); ctx.ellipse(gy.x, gy.y + 4, 28, 10, 0, 0, Math.PI * 2); ctx.fill();
+      const h = 48 + Math.sin(state.time * 8 + gy.x) * 18;
+      const gGrad = ctx.createLinearGradient(gy.x, gy.y, gy.x, gy.y - h);
+      gGrad.addColorStop(0, 'rgba(144,224,239,0.85)'); gGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gGrad;
+      ctx.beginPath(); ctx.moveTo(gy.x - 16, gy.y); ctx.lineTo(gy.x + 16, gy.y);
+      ctx.lineTo(gy.x + 28, gy.y - h); ctx.lineTo(gy.x - 28, gy.y - h); ctx.closePath(); ctx.fill();
+    }
+
+    // Salareitin vihjenuoli geysirin yläpuolella
+    for (const p of lvl.platforms) {
+      if (p.secret) {
+        const ax = p.x + p.w / 2;
+        const ay = p.y + 52 + Math.sin(state.time * 5) * 6;
+        ctx.fillStyle = 'rgba(255, 209, 102, 0.85)';
+        ctx.beginPath(); ctx.moveTo(ax, ay - 14); ctx.lineTo(ax - 10, ay); ctx.lineTo(ax + 10, ay); ctx.closePath(); ctx.fill();
+      }
+    }
+    // Puiset painonapit (pysäyttävät liikkuvat tasot)
+    for (const sw of (state.switches || [])) {
+      ctx.fillStyle = '#5c3c27';
+      ctx.fillRect(sw.x - 22, sw.y - 4, 44, 6);
+      ctx.fillStyle = sw.active ? '#06d6a0' : '#ff595e';
+      ctx.beginPath(); ctx.roundRect(sw.x - 16, sw.y - (sw.active ? 7 : 13), 32, sw.active ? 5 : 10, 4); ctx.fill();
+    }
+
+    // Olivia & Samuel auttamassa tasoissa + laskettavat sillat!
+    for (const h of (state.helpers || [])) {
+      const isOlivia = h.who === 'olivia';
+      const role = h.role || 'bridge';
+      if (role === 'bridge') {
+        // Laskeva puusilta
+        ctx.save();
+        ctx.translate(h.bridgeX, h.bridgeY);
+        const angle = (1 - h.progress) * (-Math.PI * 0.45);
+        ctx.rotate(angle);
+        ctx.fillStyle = '#8d5b4c';
+        ctx.beginPath(); ctx.roundRect(0, 0, h.bridgeW, 14, 5); ctx.fill();
+        ctx.fillStyle = '#e09f3e';
+        ctx.fillRect(4, 2, h.bridgeW - 8, 4);
+        ctx.restore();
+      } else if (role === 'lever') {
+        // Vipu-hissi! Piirrä vipu Samuelin/Olivian viereen
+        ctx.save();
+        ctx.translate(h.x + 18, h.y);
+        ctx.fillStyle = '#5c3c27'; ctx.fillRect(-8, -6, 16, 6);
+        const lang = h.progress > 0.35 ? 0.5 : -0.5;
+        ctx.rotate(lang);
+        ctx.strokeStyle = '#adb5bd'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(0, -24); ctx.stroke();
+        ctx.fillStyle = h.progress > 0.35 ? '#06d6a0' : '#ff595e';
+        ctx.beginPath(); ctx.arc(0, -26, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else if (role === 'wind' && h.progress > 0.25) {
+        // Kimmeltävä tuulenpuuska ylöspäin
+        ctx.save();
+        ctx.strokeStyle = 'rgba(202, 240, 248, 0.72)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        for (let wi = 0; wi < 4; wi++) {
+          const wy = h.y - ((state.time * 160 + wi * 52) % h.windH);
+          const wx = h.windX - 24 + wi * 16;
+          ctx.beginPath(); ctx.moveTo(wx, wy + 18); ctx.lineTo(wx, wy); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Etsi alusta hahmon alta, jotta jalat pysyvät aina tukevasti maassa
+      let groundY = h.y;
+      for (const p of lvl.platforms) {
+        if (h.x >= p.x && h.x <= p.x + p.w) { groundY = p.y; break; }
+      }
+
+      // Hahmo (Olivia tai Samuel)
+      ctx.save();
+      ctx.translate(h.x, groundY);
+      // Varjo
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath(); ctx.ellipse(0, 2, 16, 4, 0, 0, Math.PI * 2); ctx.fill();
+      if (isOlivia) {
+        ctx.fillStyle = (state.shop.owned.oliviaCape && state.shop.equipped.oliviaCape !== false) ? '#7209b7' : '#3a86ff';
+        ctx.beginPath(); ctx.roundRect(-11, -30, 22, 28, 7); ctx.fill();
+        ctx.fillStyle = '#f4d06f';
+        ctx.beginPath(); ctx.arc(0, -40, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe0bd';
+        ctx.beginPath(); ctx.arc(0, -39, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#2b2d42';
+        ctx.beginPath(); ctx.arc(-4, -40, 1.8, 0, Math.PI * 2); ctx.arc(4, -40, 1.8, 0, Math.PI * 2); ctx.fill();
+        if ((state.shop.owned.oliviaBow && state.shop.equipped.oliviaBow !== false)) {
+          ctx.fillStyle = '#ff006e'; ctx.beginPath(); ctx.arc(-6, -51, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ff758f'; ctx.beginPath(); ctx.arc(2, -52, 4, 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = '#06d6a0';
+        ctx.beginPath(); ctx.roundRect(-10, -28, 20, 26, 7); ctx.fill();
+        ctx.fillStyle = '#ffe0bd';
+        ctx.beginPath(); ctx.arc(0, -37, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6f4e37';
+        ctx.beginPath(); ctx.arc(0, -41, 10, Math.PI, 0); ctx.fill();
+        if ((state.shop.owned.samuelCap && state.shop.equipped.samuelCap !== false)) {
+          ctx.fillStyle = '#3a86ff'; ctx.beginPath(); ctx.arc(0, -42, 11, Math.PI, 0); ctx.fill();
+          ctx.fillRect(2, -43, 12, 4);
+        }
+        ctx.strokeStyle = '#1d3557'; ctx.lineWidth = 1.6;
+        ctx.strokeRect(-7, -40, 6, 5); ctx.strokeRect(1, -40, 6, 5);
+        if ((state.shop.owned.samuelBinoc && state.shop.equipped.samuelBinoc !== false)) {
+          // Kiikarit hihnalla rinnalla
+          ctx.strokeStyle = '#222'; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(-4, -27); ctx.lineTo(-3, -20); ctx.moveTo(4, -27); ctx.lineTo(3, -20); ctx.stroke();
+          ctx.fillStyle = '#2b2d42';
+          ctx.beginPath(); ctx.roundRect(-6, -21, 5, 7, 1.5); ctx.roundRect(1, -21, 5, 7, 1.5); ctx.fill();
+          ctx.fillStyle = '#6c757d'; ctx.fillRect(-1.5, -19, 3, 2.5);
+          ctx.fillStyle = '#4cc9f0';
+          ctx.beginPath(); ctx.arc(-3.5, -14.5, 1.8, 0, Math.PI * 2); ctx.arc(3.5, -14.5, 1.8, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // Pieni puhekupla kun silta on laskettu
+      if (h.progress > 0.2) {
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.beginPath(); ctx.roundRect(-28, -78, 56, 20, 8); ctx.fill();
+        ctx.fillStyle = '#1d3557';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(h.progress > 0.8 ? (role === 'lever' ? 'Hissi toimii!' : role === 'wind' ? 'Tuuli ylös!' : (isOlivia ? 'Ota sitruuna!' : 'Vauhtia!')) : (role === 'lever' ? 'Väännän!' : 'Apuun!'), 0, -64);
+      }
+      ctx.restore();
+    }
+
+    // Goal Portal
+    const g = lvl.goal;
+    ctx.save(); ctx.translate(g.x, g.y);
+    ctx.fillStyle = '#72efdd'; ctx.beginPath(); ctx.ellipse(0, 86, 62, 16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6f4e37'; ctx.fillRect(-46, -10, 14, 98); ctx.fillRect(32, -10, 14, 98);
+    ctx.fillStyle = '#00b4d8'; ctx.beginPath(); ctx.roundRect(-58, -24, 116, 22, 8); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SEURAAVA', 0, -8);
+    ctx.restore();
+
+    // Vastustajat (piirretään suoraan Canvas-vektoreina, toimii varmasti kaikissa selaimissa!)
+    for (const en of (state.enemies || [])) {
+      if (en.defeated) continue;
+      const ey = en.kind === 'crab' ? en.y - 14 : en.y + Math.sin(state.time * 5 + en.minX) * 10;
+      ctx.save();
+      ctx.translate(en.x, ey);
+      ctx.scale(en.dir < 0 ? -1 : 1, 1);
+      if (en.kind === 'crab') {
+        // Punainen rantakrapu
+        ctx.fillStyle = '#e63946';
+        ctx.beginPath(); ctx.ellipse(0, 2, 16, 11, 0, 0, Math.PI * 2); ctx.fill();
+        // Sakset
+        ctx.strokeStyle = '#e63946'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-12, -2); ctx.lineTo(-20, -10); ctx.moveTo(12, -2); ctx.lineTo(20, -10); ctx.stroke();
+        ctx.fillStyle = '#d62828';
+        ctx.beginPath(); ctx.arc(-20, -11, 5, 0, Math.PI * 2); ctx.arc(20, -11, 5, 0, Math.PI * 2); ctx.fill();
+        // Jalat
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-10, 9); ctx.lineTo(-15, 15); ctx.moveTo(10, 9); ctx.lineTo(15, 15);
+        ctx.moveTo(-4, 11); ctx.lineTo(-6, 16); ctx.moveTo(4, 11); ctx.lineTo(6, 16);
+        ctx.stroke();
+        // Silmät
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-5, -4, 3.5, 0, Math.PI * 2); ctx.arc(5, -4, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-4, -4, 1.8, 0, Math.PI * 2); ctx.arc(6, -4, 1.8, 0, Math.PI * 2); ctx.fill();
+      } else if (en.kind === 'bee') {
+        // Keltamusta ampiainen
+        const wing = Math.sin(state.time * 24) * 5;
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.beginPath(); ctx.ellipse(-4, -12 + wing * 0.3, 8, 5, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(4, -12 - wing * 0.3, 8, 5, 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath(); ctx.ellipse(0, 0, 15, 11, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1d1d1d';
+        ctx.fillRect(-7, -10, 4, 20); ctx.fillRect(1, -11, 4, 22);
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(9, -3, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(10, -3, 1.5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Violetti lepakko
+        const flap = Math.sin(state.time * 16) * 8;
+        ctx.fillStyle = '#3c096c';
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(-22, -8 + flap); ctx.lineTo(-14, 10); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(22, -8 + flap); ctx.lineTo(14, 10); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#5a189a';
+        ctx.beginPath(); ctx.ellipse(0, 0, 10, 9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(-4, -2, 2, 0, Math.PI * 2); ctx.arc(4, -2, 2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Fruits & Crystals
+    for (const f of state.fruits) {
+      if (f.collected) continue;
+      const fy = f.y + Math.sin(state.time * 4 + f.bobOffset) * 5;
+      ctx.save(); ctx.translate(f.x, fy);
+      if (f.type === 'lemon') {
+        ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 11, -0.3, 0, Math.PI * 2); ctx.fill();
+      } else if (f.type === 'crystal') {
+        ctx.shadowColor = '#72efdd'; ctx.shadowBlur = 16;
+        ctx.fillStyle = '#72efdd';
+        ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(13, 0); ctx.lineTo(0, 18); ctx.lineTo(-13, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(6, 0); ctx.lineTo(0, 10); ctx.lineTo(-6, 0); ctx.closePath(); ctx.fill();
+      } else if (f.type === 'pineapple') {
+        // Ananas vektorina
+        ctx.fillStyle = '#2b9348';
+        ctx.beginPath(); ctx.moveTo(-7, -10); ctx.lineTo(-2, -22); ctx.lineTo(0, -12); ctx.lineTo(3, -24); ctx.lineTo(6, -12); ctx.lineTo(10, -20); ctx.lineTo(7, -10); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffb703';
+        ctx.beginPath(); ctx.ellipse(0, 2, 12, 14, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fb8500'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(-7, -4); ctx.lineTo(7, 8); ctx.moveTo(7, -4); ctx.lineTo(-7, 8); ctx.stroke();
+      } else if (f.type === 'coconut') {
+        // Kookos vektorina
+        ctx.fillStyle = '#6f4e37';
+        ctx.beginPath(); ctx.arc(0, 2, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(0, 2, 10, 0, Math.PI, true); ctx.fill();
+        ctx.fillStyle = '#3d2817';
+        ctx.beginPath(); ctx.arc(-4, 6, 2, 0, Math.PI * 2); ctx.arc(4, 6, 2, 0, Math.PI * 2); ctx.arc(0, 10, 2, 0, Math.PI * 2); ctx.fill();
+      } else if (f.type === 'dragonfruit') {
+        // Lohikäärmehedelmä vektorina
+        ctx.shadowColor = '#ff006e'; ctx.shadowBlur = 12;
+        ctx.fillStyle = '#ff006e';
+        ctx.beginPath(); ctx.ellipse(0, 1, 13, 15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#70e000';
+        ctx.beginPath(); ctx.moveTo(-6, -12); ctx.lineTo(0, -21); ctx.lineTo(6, -12); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.ellipse(0, 1, 9, 11, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#111';
+        for (const [sx, sy] of [[-3,-4],[3,-3],[-4,2],[2,3],[0,-1],[0,6]]) {
+          ctx.beginPath(); ctx.arc(sx, sy, 1.3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Grounded Shadow (stays on platform below Kalle!)
+    let shadowY = null;
+    const pcx = player.x + player.w / 2;
+    for (const p of [...lvl.platforms, ...state.moving, ...helperBridges]) {
+      if (pcx > p.x && pcx < p.x + p.w && p.y >= player.y + player.h - 6) {
+        if (shadowY === null || p.y < shadowY) shadowY = p.y;
+      }
+    }
+    if (shadowY !== null) {
+      const dist = Math.max(0, shadowY - (player.y + player.h));
+      const shS = Math.max(0.32, 1 - dist / 240);
+      ctx.fillStyle = `rgba(0,0,0,${(0.28 * shS).toFixed(3)})`;
+      ctx.beginPath(); ctx.ellipse(pcx, shadowY + 2, 27 * shS, 6 * shS, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    drawCapybara(pcx, player.y + player.h / 2, 1, false);
+
+    // Burst particles
+    for (const pt of state.particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // Ambient overlay particles (screen space)
+    ctx.save();
+    for (const a of state.ambient) {
+      ctx.fillStyle = t.particle === 'petal' ? 'rgba(255,194,209,0.85)'
+        : t.particle === 'firefly' ? 'rgba(255,243,176,0.9)'
+        : 'rgba(255,255,255,0.5)';
+      ctx.beginPath(); ctx.arc(a.x % viewW, a.y % viewH, a.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    drawConfetti();
+  }
+
+  function drawMaze() {
+    if (!state.maze || !state.maze.rings) initCircularMaze();
+    const m = state.maze;
+    const bg = ctx.createRadialGradient(viewW / 2, viewH / 2, 60, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.7);
+    bg.addColorStop(0, '#0b3d4c'); bg.addColorStop(1, '#051923');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, viewW, viewH);
+
+    const padTop = 74, padBot = 138;
+    const availH = Math.max(220, viewH - padTop - padBot), availW = Math.max(220, viewW - 40);
+    const outerR = Math.min(availW, availH) * 0.48;
+    const innerR = outerR * 0.24;
+    const ringThick = (outerR - innerR) / m.rings;
+    const cx = viewW / 2, cy = padTop + availH / 2;
+
+    ctx.fillStyle = '#f8f9fa';
+    ctx.beginPath(); ctx.arc(cx, cy, outerR + 8, 0, Math.PI * 2); ctx.fill();
+
+    // Center crystal spa
+    ctx.fillStyle = '#48cae4';
+    ctx.beginPath(); ctx.arc(cx, cy, innerR, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#023e8a';
+    ctx.font = `bold ${Math.max(10, Math.floor(innerR * 0.25))}px sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('KYLPYLÄ', cx, cy + 2);
+
+    const sectorAngle = (Math.PI * 2) / m.sectors;
+    const startOffset = -Math.PI / 2 - sectorAngle / 2;
+
+    ctx.strokeStyle = '#1d3557'; ctx.lineWidth = Math.max(3, Math.floor(outerR * 0.025)); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(cx, cy, outerR, -Math.PI / 2 + sectorAngle * 0.45, Math.PI * 1.5 - sectorAngle * 0.45); ctx.stroke();
+
+    for (let r = 0; r < m.rings; r++) {
+      const wallRad = outerR - (r + 1) * ringThick;
+      for (let s = 0; s < m.sectors; s++) {
+        if (!m.ringWalls[r][s]) continue;
+        const a0 = startOffset + s * sectorAngle;
+        ctx.beginPath(); ctx.arc(cx, cy, wallRad, a0, a0 + sectorAngle); ctx.stroke();
+      }
+    }
+    for (let r = 0; r < m.rings; r++) {
+      const rOut = outerR - r * ringThick, rIn = rOut - ringThick;
+      for (let s = 0; s < m.sectors; s++) {
+        if (!m.radialWalls[r][s]) continue;
+        const a = startOffset + (s + 1) * sectorAngle;
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+        ctx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut); ctx.stroke();
+      }
+    }
+
+    for (const l of m.lemons) {
+      if (l.collected) continue;
+      const rad = outerR - (l.r + 0.5) * ringThick;
+      const ang = startOffset + (l.s + 0.5) * sectorAngle;
+      ctx.fillStyle = '#ffe066'; ctx.strokeStyle = '#c99700'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, ringThick * 0.28, ringThick * 0.2, -0.3, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    }
+
+    const pr = outerR - (m.r + 0.5) * ringThick;
+    const pa = startOffset + (m.s + 0.5) * sectorAngle;
+    drawCapybara(cx + Math.cos(pa) * pr, cy + Math.sin(pa) * pr, Math.max(0.32, (ringThick / 48) * 0.72), true);
+  }
+
+  function drawCapybara(cx, cy, s = 1, showShadow = true) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+    if (showShadow) {
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(0, 22, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    if (state.powerUp === 'pineapple' && state.keys.jump && player.vy > 0) {
+      // Ananasliidon keltainen hohto + pieni lehti
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.35)';
+      ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.fill();
+    }
+    if (state.powerUp === 'dragonfruit') {
+      const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 120);
+      g.addColorStop(0, 'rgba(255, 243, 176, 0.45)'); g.addColorStop(1, 'rgba(255, 243, 176, 0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 120, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.scale(player.facing * player.scaleX, player.scaleY);
+    const bounce = player.onGround && Math.abs(player.vx) > 20 ? Math.sin(player.runAnim) * 3 : 0;
+    ctx.translate(0, bounce);
+
+    ctx.fillStyle = '#7f5539';
+    ctx.beginPath(); ctx.roundRect(-18, 8, 10, 14, 4); ctx.roundRect(8, 8, 10, 14, 4); ctx.fill();
+    ctx.fillStyle = '#a47148'; ctx.beginPath(); ctx.ellipse(-2, 2, 26, 18, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#b8865c'; ctx.beginPath(); ctx.ellipse(-2, 5, 18, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#a47148'; ctx.beginPath(); ctx.ellipse(18, -10, 16, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7f5539'; ctx.beginPath(); ctx.ellipse(29, -8, 8, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2b1b12'; ctx.beginPath(); ctx.arc(33, -10, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7f5539'; ctx.beginPath(); ctx.ellipse(10, -20, 4, 6, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2b1b12'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(19, -12, 3.2, Math.PI, 0); ctx.stroke();
+
+    // Equipped hat / lemon
+    if (state.shop.hat === 'crown') {
+      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(8, -22); ctx.lineTo(12, -33); ctx.lineTo(18, -25); ctx.lineTo(24, -33); ctx.lineTo(28, -22); ctx.closePath(); ctx.fill();
+    } else if (state.shop.hat === 'sunglasses') {
+      ctx.fillStyle = '#111'; ctx.fillRect(14, -15, 10, 6);
+    } else if (state.shop.hat === 'towelHat') {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(6, -28, 22, 9, 4.5); ctx.fill();
+    } else if (state.shop.hat === 'snorkel') {
+      ctx.fillStyle = 'rgba(114,239,221,0.7)'; ctx.strokeStyle = '#00b4d8'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(12, -16, 13, 8, 3); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(26, -12); ctx.lineTo(31, -12); ctx.lineTo(31, -28); ctx.stroke();
+    } else if (state.shop.hat === 'flowerCrown') {
+      ctx.fillStyle = '#ff758f'; ctx.beginPath(); ctx.arc(9, -23, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(16, -25, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#72efdd'; ctx.beginPath(); ctx.arc(23, -23, 4, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.ellipse(15, -24, 7, 5, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2b9348'; ctx.beginPath(); ctx.ellipse(17, -29, 3.5, 2, -0.4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    if (player.idleTime > 3.2 && LEVELS[state.levelIdx].type === 'platformer' && state.mode === 'playing') {
+      ctx.save();
+      ctx.translate(cx, cy - 48);
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.beginPath(); ctx.roundRect(-24, -14, 48, 22, 10); ctx.fill();
+      ctx.fillStyle = '#1d3557'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('tsirp! ♪', 0, 1);
+      ctx.restore();
+    }
+  }
+
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now; update(dt); draw(); requestAnimationFrame(loop);
+  }
+  loadProgress();
+  initCircularMaze();
+  loadLevel(0);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
